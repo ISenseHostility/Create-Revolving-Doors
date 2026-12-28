@@ -9,7 +9,7 @@ import net.minecraft.world.level.material.PushReaction;
 public final class VersionDifferences {
 
 	/** For blocks that pistons can't move. */
-	public static final PushReaction IMMOVABLE = VersionDifferences.IMMOVABLE;
+	public static final PushReaction IMMOVABLE = PushReaction.BLOCK;
 
 	private VersionDifferences() {}
 

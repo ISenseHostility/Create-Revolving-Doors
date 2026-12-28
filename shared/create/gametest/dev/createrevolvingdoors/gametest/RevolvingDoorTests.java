@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.server.level.ServerLevel;
@@ -217,6 +218,30 @@ public class RevolvingDoorTests {
 			.byKey(CreateRevolvingDoors.id("revolving_door"))
 			.isPresent(), "The crafting recipe is missing");
 		helper.succeed();
+	}
+
+	/** Next to a piston that has room, to be sure that they do get power. */
+	@GameTest
+	public static void pistonsCannotMoveTheDoor(GameTestHelper helper) {
+		buildDoor(helper, Axis.Z);
+		BlockPos blocked = DOOR.offset(2, 0, 0);
+		BlockPos signal = DOOR.offset(3, 0, 0);
+		BlockPos free = DOOR.offset(3, 0, 1);
+		helper.startSequence()
+			.thenExecuteAfter(3, () -> {
+				helper.setBlock(blocked, Blocks.PISTON.defaultBlockState()
+					.setValue(PistonBaseBlock.FACING, Direction.WEST));
+				helper.setBlock(free, Blocks.PISTON.defaultBlockState()
+					.setValue(PistonBaseBlock.FACING, Direction.SOUTH));
+				helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+			})
+			.thenExecuteAfter(5, () -> {
+				helper.assertBlockProperty(free, PistonBaseBlock.EXTENDED, true);
+				helper.assertBlockProperty(blocked, PistonBaseBlock.EXTENDED, false);
+				assertLayer(helper, 0, false, true);
+				assertLayer(helper, 1, true, false);
+			})
+			.thenSucceed();
 	}
 
 	// Layers working together

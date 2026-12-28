@@ -2,6 +2,10 @@
 
 Each version has a heading with its number. The text below it also ends up on CurseForge when you publish.
 
+## 1.0.1
+
+- Fixed a crash when a piston tried to push a revolving door, on Minecraft 1.20.1 and 1.21.1. Pistons can't move the doors.
+
 ## 1.0.0
 
 - Revolving doors are now stackable. One item is one layer of 3x3x1 blocks. Use another one on the door to make it taller, as often as you like. All layers turn as one door.
