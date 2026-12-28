@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "create_revolving_doors_tests",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.createrevolvingdoors.gametest.RevolvingDoorTests"
+    ]
+  }
+}

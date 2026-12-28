@@ -1,0 +1,32 @@
+{
+  "variants": {
+    "axis=x,bottom=true,top=true": {
+      "model": "create_revolving_doors:block/revolving_door/housing_single",
+      "y": 90
+    },
+    "axis=x,bottom=true,top=false": {
+      "model": "create_revolving_doors:block/revolving_door/housing_bottom",
+      "y": 90
+    },
+    "axis=x,bottom=false,top=false": {
+      "model": "create_revolving_doors:block/revolving_door/housing_middle",
+      "y": 90
+    },
+    "axis=x,bottom=false,top=true": {
+      "model": "create_revolving_doors:block/revolving_door/housing_top",
+      "y": 90
+    },
+    "axis=z,bottom=true,top=true": {
+      "model": "create_revolving_doors:block/revolving_door/housing_single"
+    },
+    "axis=z,bottom=true,top=false": {
+      "model": "create_revolving_doors:block/revolving_door/housing_bottom"
+    },
+    "axis=z,bottom=false,top=false": {
+      "model": "create_revolving_doors:block/revolving_door/housing_middle"
+    },
+    "axis=z,bottom=false,top=true": {
+      "model": "create_revolving_doors:block/revolving_door/housing_top"
+    }
+  }
+}

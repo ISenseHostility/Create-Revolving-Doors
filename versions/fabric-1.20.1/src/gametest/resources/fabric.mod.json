@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "create_revolving_doors_tests",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "server": [
+      "dev.createrevolvingdoors.gametest.RegisteredTests"
+    ]
+  }
+}
