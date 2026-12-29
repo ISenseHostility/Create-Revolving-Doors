@@ -510,7 +510,9 @@ def card_redstone(frame, frames=48):
     return card(draw, (0.15, 1.55))
 
 
-def recipe():
+def recipe(frame=0, frames=48):
+    """The items hop one by one, while the door turns."""
+    time = frame / frames
     n = 22
     w, h = 3 * n + 62, 3 * n + 12
     out = Image.new('RGBA', (w, h), (*WOOD[1], 255))
@@ -520,14 +522,14 @@ def recipe():
     rgb = np.where((edge < 2)[..., None], np.array(GOLD[3]), np.where((edge == 2)[..., None], np.array(GOLD[0]), rgb))
     out = Image.fromarray(np.dstack([rgb, np.full((h, w), 255)]).astype('uint8'), 'RGBA').copy()
 
-    def slot(px, py, size, draw, tilt=30, turn=45.0, middle=(0, 0.45), zoom=15.0):
+    def slot(px, py, size, draw, tilt=30, turn=45.0, middle=(0, 0.45), zoom=15.0, up=0):
         cell = np.zeros((size, size, 3)) + np.array((84, 60, 52))
         cell[0], cell[:, 0], cell[-1], cell[:, -1] = INK, INK, WOOD[3], WOOD[3]
         scene = Scene(size, size, turn=turn, tilt=tilt, middle=middle, size=zoom)
         draw(scene)
         art, covered = scene.render(cell)
         out.paste(Image.fromarray(np.dstack([cell, np.full((size, size), 255)]).astype('uint8'), 'RGBA'), (px, py))
-        out.alpha_composite(outline(art, covered), (px, py))
+        out.alpha_composite(outline(art, covered), (px, py - up))
 
     def ingot(scene):
         def paint(n, w, u, v):
@@ -543,13 +545,13 @@ def recipe():
 
     items = [ingot] * 3 + [pane, lambda s: shaft(s, 0, 0, 0, 1), pane] * 2
     for i, item in enumerate(items):
-        slot(6 + i % 3 * n, 6 + i // 3 * n, n - 1, item, turn=0 if item is pane else 35.0)
+        slot(6 + i % 3 * n, 6 + i // 3 * n, n - 1, item, turn=0 if item is pane else 35.0, up=int(0 <= time * 16 - 1 - i < 1))
     arrow = np.zeros((9, 13), bool)
     arrow[3:6, :8] = True
     for i in range(5):
         arrow[i:9 - i, 7 + i] = True
-    stamp(out, arrow, 3 * n + 9, h // 2 - 4, CREAM)
-    slot(3 * n + 26, h // 2 - 15, 30, lambda s: door(s, angle=30, layers=1), tilt=28, turn=0.0, middle=(0, 0.42), zoom=8.6)
+    stamp(out, arrow, 3 * n + 9 + round(1.4 * math.sin(4 * math.pi * time)), h // 2 - 4, CREAM)
+    slot(3 * n + 26, h // 2 - 15, 30, lambda s: door(s, angle=30 + 180 * time, layers=1), tilt=28, turn=0.0, middle=(0, 0.42), zoom=8.6)
     write(out, '2', 3 * n + 48, h // 2 + 5, CREAM, edge=INK)
     return out
 
@@ -760,7 +762,10 @@ if __name__ == '__main__':
         with Pool() as pool:
             save_icon_gif(pool.map(_draw, [('icon', (i, 48)) for i in range(48)]), os.path.join(HERE, 'icon.gif'), 8, 80)
     if 'recipe' in what:
-        scale(recipe(), 4).save(os.path.join(HERE, 'recipe.png'), optimize=True)
+        with Pool() as pool:
+            frames = pool.map(_draw, [('recipe', (i, 48)) for i in range(48)])
+        scale(frames[0], 4).save(os.path.join(HERE, 'recipe.png'), optimize=True)
+        save_icon_gif(frames, os.path.join(HERE, 'recipe.gif'), 4, 80)
     if 'badges' in what:
         os.makedirs(os.path.join(HERE, 'badges'), exist_ok=True)
         for file, content in BADGES.items():
