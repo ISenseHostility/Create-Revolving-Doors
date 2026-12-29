@@ -55,7 +55,7 @@ Push through one to make rotation, or power it and get carried through.
 
 ## How to make one
 
-<img src="branding/recipe.png" alt="Three brass ingots on the top row. Below them a column of two shafts, with two glass panes on either side. This makes two revolving doors." width="384">
+<img src="branding/recipe.gif" alt="Three brass ingots on the top row. Below them a column of two shafts, with two glass panes on either side. This makes two revolving doors." width="384">
 
 One recipe makes two layers, which is exactly one door for players. Hold **Shift** over the item for a summary, or hold **W** to Ponder about it.
 
