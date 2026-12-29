@@ -185,8 +185,10 @@ def flat_gear(size, radius, teeth, turn, hole, cx, cy):
     return (r < np.where(np.abs(a - 0.5) < 0.27, radius, radius * 0.84)) & (r > hole), r
 
 
-def icon():
+def icon(frame=0, frames=48):
+    """The first frame is the still. In the others the door turns around once, with someone who walks along."""
     n = 64
+    turned = frame * 360 / frames
     base = Image.new('RGBA', (n, n), (0, 0, 0, 0))
     y, x = np.mgrid[0:n, 0:n]
     corner = np.maximum(np.abs(x - 31.5) - 25.5, 0) ** 2 + np.maximum(np.abs(y - 31.5) - 25.5, 0) ** 2
@@ -196,21 +198,25 @@ def icon():
     bands = [(40, 36, 74), (56, 44, 90), (82, 54, 102), (118, 66, 104), (164, 84, 96), (212, 116, 84), (240, 160, 92)]
     for i, band in enumerate(bands):
         sky[y >= i * 8 - 1 + ((x + y) % 2) * 1] = band
-    mask, r = flat_gear((n, n), 29.5, 12, 15, 0, 32, 30)
+    mask, r = flat_gear((n, n), 29.5, 12, 15 - frame * 60 / frames, 0, 32, 30)
     sky = np.where((mask & inner)[..., None], sky * 0.72 + np.array((255, 190, 120)) * 0.16, sky)
     sky = np.where((mask & (np.abs(r - 20.5) < 1.2))[..., None], sky * 0.86, sky)
     ground = y > 49
     sky = np.where(ground[..., None], pick((x // 8 + (y - 50) // 5) % 2 == 0, STONE[0], STONE[1]), sky)
     rug = ground & (np.abs(x - 31.5) < 9 + (y - 49) * 0.5)
     sky = np.where(rug[..., None], np.array(CARPET[1], float), sky)
-    frame = pick(y < 3, GOLD[5], pick((y > 60), GOLD[2], GOLD[3]))
-    art = np.where(inner[..., None], sky, frame)
+    rim = pick(y < 3, GOLD[5], pick((y > 60), GOLD[2], GOLD[3]))
+    art = np.where(inner[..., None], sky, rim)
 
     scene = Scene(n, n, tilt=24, middle=(0, 0.93), size=15.2)
     shaft(scene, 0, 0, 2.0, 2.75)
-    gear(scene, 0, 0, 2.42, 2.66, 0.86, 10, 8)
-    door(scene, angle=66)
-    person(scene, 0.42, 0.78, 28, 'lady', stride=1.2)
+    gear(scene, 0, 0, 2.42, 2.66, 0.86, 10, 8 + turned)
+    door(scene, angle=66 + turned)
+    # She looks where she goes, but at the front she turns around to look outside.
+    a = math.radians(turned)
+    look = 28 + turned + 90 * min(1, min(frame, frames - frame) / 7)
+    person(scene, 0.42 * math.cos(a) + 0.78 * math.sin(a), 0.78 * math.cos(a) - 0.42 * math.sin(a), look, 'lady',
+           stride=1.2 + 5 * 2 * math.pi * frame / frames)
     rgb, covered = scene.render(art)
     sprite = outline(rgb, covered)
     out = Image.fromarray(np.dstack([art.clip(0, 255), np.where(card, 255, 0)]).astype('uint8'), 'RGBA')
@@ -220,7 +226,7 @@ def icon():
     out.alpha_composite(sprite)
     # The frame goes over everything again.
     ring = np.asarray(out).copy()
-    ring[~inner & card, :3] = frame[~inner & card]
+    ring[~inner & card, :3] = rim[~inner & card]
     border = card & ~(corner < 5.2 ** 2)
     ring[border, :3] = INK
     return Image.fromarray(ring, 'RGBA')
@@ -751,6 +757,8 @@ if __name__ == '__main__':
         small = icon()
         scale(small, 8).save(os.path.join(HERE, 'icon.png'), optimize=True)
         scale(small, 4).save(ICON_IN_JAR, optimize=True)
+        with Pool() as pool:
+            save_icon_gif(pool.map(_draw, [('icon', (i, 48)) for i in range(48)]), os.path.join(HERE, 'icon.gif'), 8, 80)
     if 'recipe' in what:
         scale(recipe(), 4).save(os.path.join(HERE, 'recipe.png'), optimize=True)
     if 'badges' in what:

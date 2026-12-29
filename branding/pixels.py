@@ -164,6 +164,34 @@ def save_gif(frames, path, times, ms):
     out[0].save(path, save_all=True, append_images=out[1:], duration=ms, loop=0, optimize=True, disposal=1)
 
 
+def save_icon_gif(frames, path, times, ms):
+    """
+    Keeps the exact colors of the frames, and the see-through corners. Only when there are too many colors, the rarest
+    ones that the first frame does without become the closest other one.
+    """
+    pixels = np.stack([np.asarray(f) for f in frames]).astype(int)
+    solid = pixels[..., 3] > 0
+    code = np.where(solid, pixels[..., 0] << 16 | pixels[..., 1] << 8 | pixels[..., 2], -1)
+    codes, count = np.unique(code[solid], return_counts=True)
+    first = np.isin(codes, code[0])
+    keep = codes[np.lexsort((-count, ~first))][:255]
+    rgb = np.stack([keep >> 16, keep >> 8 & 255, keep & 255], 1)
+    index = {-1: 0}
+    for c in codes:
+        index[c] = 1 + int(((rgb - (c >> 16, c >> 8 & 255, c & 255)) ** 2).sum(1).argmin())
+    values, where = np.unique(code, return_inverse=True)
+    indexed = np.array([index[v] for v in values], 'uint8')[where].reshape(code.shape)
+    # What stays the same is see-through in the next frame. That makes the file a lot smaller.
+    indexed[1:][indexed[1:] == indexed[:-1].copy()] = 0
+    out = []
+    for frame in indexed:
+        image = Image.fromarray(frame, 'P')
+        image.putpalette([0, 0, 0, *rgb.ravel().tolist()])
+        out.append(scale(image, times))
+    out[0].save(path, save_all=True, append_images=out[1:], duration=ms, loop=0, transparency=0, disposal=1,
+                optimize=False)
+
+
 # Letters
 
 SMALL = {}
