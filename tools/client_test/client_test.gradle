@@ -1,0 +1,63 @@
+// Adds a run named "clientTest" to every version, with the helper from tools/client_test/src. Only run.sh uses this, with
+// "gradlew -I". The build itself doesn't know about it, so the helper can never end up in a jar.
+def sources = new File(System.getenv('CLIENT_TEST_DIR'), 'src')
+def runFolder = System.getenv('CLIENT_TEST_RUN_DIR')
+def programArguments = (System.getenv('CLIENT_TEST_ARGUMENTS') ?: '').split(' ').findAll { it }
+def settings = System.getenv().findAll { it.key.startsWith('DOORS_') }
+
+allprojects { project ->
+    def addSources = { String... folders ->
+        project.sourceSets.create('clientTest') {
+            java.srcDirs = folders.collect { new File(sources, it) }
+            resources.srcDirs = folders.collect { new File(sources, it) }
+            resources.exclude '**/*.java'
+            compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+            runtimeClasspath += project.sourceSets.main.output + project.sourceSets.main.runtimeClasspath
+        }
+    }
+    ['net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap'].each { plugin ->
+        project.plugins.withId(plugin) {
+            def version = project.minecraft_version
+            def family = version == '1.20.1' ? version : version.startsWith('26.1') ? '26.1' : '26'
+            addSources('all', 'fabric', family)
+            project.loom {
+                mods {
+                    'create_revolving_doors_client_test' {
+                        sourceSet project.sourceSets.clientTest
+                    }
+                }
+                runs {
+                    clientTest {
+                        client()
+                        source project.sourceSets.clientTest
+                        runDir project.projectDir.toPath().relativize(new File(runFolder).toPath()).toString()
+                        programArgs programArguments
+                        settings.each { environmentVariable it.key, it.value }
+                    }
+                }
+            }
+        }
+    }
+    [legacyForge: 'net.neoforged.moddev.legacyforge', neoForge: 'net.neoforged.moddev'].each { extension, plugin ->
+        project.plugins.withId(plugin) {
+            addSources('all', project.loader, project.minecraft_version)
+            // Its extension only works after the project has chosen its version.
+            project.afterEvaluate { project.extensions.getByName(extension).with {
+                addModdingDependenciesTo(project.sourceSets.clientTest)
+                mods {
+                    'create_revolving_doors' {
+                        sourceSet(project.sourceSets.clientTest)
+                    }
+                }
+                runs {
+                    clientTest {
+                        client()
+                        gameDirectory = new File(runFolder)
+                        programArguments.each { programArgument it }
+                        settings.each { environment it.key, it.value }
+                    }
+                }
+            } }
+        }
+    }
+}
