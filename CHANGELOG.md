@@ -2,6 +2,13 @@
 
 Each version has a heading with its number. The text below it also ends up on CurseForge when you publish.
 
+## 1.1.0
+
+- Fixed a crash when a player leaves a door behind, for example by teleporting or respawning.
+- Fixed a crash that could happen in singleplayer near many turning doors, on Minecraft 26.1.2, 26.2 and 26.3.
+- Doors now make sounds. You hear the panels brush along the walls every quarter turn, higher and quicker in a faster door, and a click when redstone locks or unlocks the door. They have subtitles, and you can change their volume under Blocks in the sound options.
+- Fixed very wide mobs, such as camels, sniffers and ravagers, getting stuck in doors that turn faster than 100 RPM.
+
 ## 1.0.1
 
 - Fixed a crash when a piston tried to push a revolving door, on Minecraft 1.20.1 and 1.21.1. Pistons can't move the doors.

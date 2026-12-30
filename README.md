@@ -39,12 +39,12 @@ Push through one to make rotation, or power it and get carried through.
     <td width="50%" valign="top">
       <img src="branding/power.gif" alt="People walk through a powered revolving door in both directions" width="100%">
       <h3>Power it</h3>
-      Connect a shaft above or below the middle, and the door carries players, mobs and items to the other side, in both directions at once. The faster it turns, the farther it throws them out.
+      Connect a shaft above or below the middle, and the door carries players, mobs and items to the other side, in both directions at once. The faster it turns, the farther it throws them out. Stand close by to hear its panels brush along the walls.
     </td>
     <td width="50%" valign="top">
       <img src="branding/redstone.gif" alt="A lamp blinks as a revolving door turns, until a lever locks it with someone inside" width="100%">
       <h3>Wire it</h3>
-      A comparator gives a short pulse every quarter turn, for example to count visitors. A redstone signal next to any layer locks the whole door, along with anyone who is halfway through.
+      A comparator gives a short pulse every quarter turn, for example to count visitors. A redstone signal next to any layer locks the whole door, along with anyone who is halfway through. You hear a click when it locks and unlocks.
     </td>
   </tr>
 </table>
@@ -87,6 +87,8 @@ You need Java 25 to run Gradle, and Java 17 and 21 for the older versions of Min
 | `./gradlew build` | Makes all six jars, in `versions/<version>/build/libs` |
 | `./gradlew :neoforge-1.21.1:runClient` | Starts the game with Create and this mod |
 | `./gradlew :neoforge-1.21.1:runGameTests` | Runs the in-game tests and stops |
+| `python3 tools/test_jars.py --accept-eula --only neoforge-1.21.1` | Tests the finished jar on a real server, also in a world from the last release |
+| `tools/client_test/run.sh neoforge-1.21.1` | Plays with the doors in the real game, on Linux and without a screen, and takes pictures |
 
 Replace `neoforge-1.21.1` with the name of any other folder in `versions`.
 
@@ -99,6 +101,8 @@ Replace `neoforge-1.21.1` with the name of any other folder in `versions`.
 | `shared/create-fly` | The code for 26.x, which uses Create Fly |
 | `shared/minecraft-1.20.1` | What 1.20.1 has in another place or format, such as the recipe |
 | `versions` | One small project for every version, with its settings and what only that mod loader needs |
+| `tools` | The tests with real servers and the real game |
+| `releases.json` | Which versions are on CurseForge, and the commit each one was built from |
 | `branding` | The pictures on this page, `generate.py` that draws them, and the text for CurseForge |
 
 ### Publishing
