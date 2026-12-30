@@ -1,5 +1,5 @@
 {
   "1.0.0": {"status": "published", "commit": "c578801", "files": {}},
   "1.0.1": {"status": "published", "commit": "9d1e35d", "files": {}},
-  "1.1.0": {"status": "publishing", "commit": "55d082c", "files": {"forge-1.20.1": 10729586, "fabric-1.20.1": 10729587, "neoforge-1.21.1": 10729589, "fabric-26.1.2": 10729590, "fabric-26.2": 10729591}}
+  "1.1.0": {"status": "publishing", "commit": "55d082c", "files": {"forge-1.20.1": 10729586, "fabric-1.20.1": 10729587, "neoforge-1.21.1": 10729589, "fabric-26.1.2": 10729590, "fabric-26.2": 10729591, "fabric-26.3": 10729593}}
 }
