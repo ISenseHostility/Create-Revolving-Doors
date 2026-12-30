@@ -196,6 +196,15 @@ public class RevolvingDoorTests {
 		helper.succeed();
 	}
 
+	/** This is what a player's game sees when they leave: the blocks are gone, but the door still does something. */
+	@GameTest(structure = EMPTY_ROOM, maxTicks = 100)
+	public void aDoorWhoseBlocksAreGoneDoesNotCrash(GameTestHelper helper) {
+		BlockPos nothing = helper.absolutePos(DOOR);
+		assertEquals(RevolvingDoorBlock.findTop(helper.getLevel(), nothing), nothing, "top");
+		assertEquals(RevolvingDoorBlock.findBottom(helper.getLevel(), nothing), nothing, "bottom");
+		helper.succeed();
+	}
+
 	/** Next to a piston that has room, to be sure that they do get power. */
 	@GameTest(structure = EMPTY_ROOM, maxTicks = 100)
 	public void pistonsCannotMoveTheDoor(GameTestHelper helper) {
@@ -338,6 +347,26 @@ public class RevolvingDoorTests {
 				if (along(helper, skeleton, Axis.Z) > 1.4)
 					helper.succeed();
 			});
+	}
+
+	@GameTest(structure = EMPTY_ROOM, maxTicks = 100)
+	public void carriesTheWidestMobsFast(GameTestHelper helper) {
+		assertCarriesRavager(helper, 128);
+	}
+
+	@GameTest(structure = EMPTY_ROOM, maxTicks = 100)
+	public void carriesTheWidestMobsAtTopSpeed(GameTestHelper helper) {
+		assertCarriesRavager(helper, -256);
+	}
+
+	/** They are too wide to turn along with the door, so they have to be dragged past the walls. */
+	private static void assertCarriesRavager(GameTestHelper helper, int rpm) {
+		buildDoor(helper, Axis.Z, 3);
+		addMotor(helper, rpm);
+		whenReady(helper, () -> spawnMob(helper, "ravager", relativeToDoor(Axis.Z, 0, -1.2)), (ravager, ticks) -> {
+			if (along(helper, ravager, Axis.Z) > 1.4)
+				helper.succeed();
+		});
 	}
 
 	@GameTest(structure = EMPTY_ROOM, maxTicks = 100)

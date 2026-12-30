@@ -42,6 +42,7 @@ public class RevolvingDoorBlockEntity extends VersionedKineticBlockEntity {
 	private static final double MAX_PUSH_DISTANCE = 3;
 
 	private final DoorPassengers passengers = new DoorPassengers(this);
+	private final DoorSounds sounds = new DoorSounds(this);
 
 	/** In degrees, from 0 up to 360. */
 	private float angle;
@@ -86,6 +87,7 @@ public class RevolvingDoorBlockEntity extends VersionedKineticBlockEntity {
 			layer.angle = angle;
 		}
 		passengers.tick(step, height);
+		sounds.tick(step, height);
 	}
 
 	private void tickTimers() {

@@ -116,19 +116,21 @@ public class RevolvingDoorBlock extends KineticBlock
 
 	/** @param middle the middle of any layer of the door */
 	public static BlockPos findBottom(BlockGetter level, BlockPos middle) {
-		Axis passage = level.getBlockState(middle)
-			.getValue(PASSAGE);
-		while (isLayer(level, middle.below(), passage))
-			middle = middle.below();
-		return middle;
+		return findLastLayer(level, middle, Direction.DOWN);
 	}
 
 	/** @param middle the middle of any layer of the door */
 	public static BlockPos findTop(BlockGetter level, BlockPos middle) {
-		Axis passage = level.getBlockState(middle)
-			.getValue(PASSAGE);
-		while (isLayer(level, middle.above(), passage))
-			middle = middle.above();
+		return findLastLayer(level, middle, Direction.UP);
+	}
+
+	private static BlockPos findLastLayer(BlockGetter level, BlockPos middle, Direction direction) {
+		BlockState state = level.getBlockState(middle);
+		// When a player leaves, their game can forget the blocks around a door just before the door itself.
+		if (!state.is(ModContent.REVOLVING_DOOR.get()))
+			return middle;
+		while (isLayer(level, middle.relative(direction), state.getValue(PASSAGE)))
+			middle = middle.relative(direction);
 		return middle;
 	}
 

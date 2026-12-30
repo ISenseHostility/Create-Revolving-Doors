@@ -1,0 +1,14 @@
+{
+  "door_turn": {
+    "subtitle": "create_revolving_doors.subtitle.door_turn",
+    "sounds": [{ "name": "minecraft:item.brush.brushing.generic", "type": "event" }]
+  },
+  "door_lock": {
+    "subtitle": "create_revolving_doors.subtitle.door_lock",
+    "sounds": [{ "name": "minecraft:block.iron_trapdoor.close", "type": "event" }]
+  },
+  "door_unlock": {
+    "subtitle": "create_revolving_doors.subtitle.door_unlock",
+    "sounds": [{ "name": "minecraft:block.iron_trapdoor.open", "type": "event" }]
+  }
+}

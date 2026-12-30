@@ -70,6 +70,8 @@ class DoorPassengers {
 		/** Where they were after the last tick, to see where they walked since. */
 		Vec3 lastPosition;
 		int pushPacketCooldown;
+		/** Where a fast door is trying to take someone who is too wide for it, or NaN if that isn't happening. */
+		double dragAngle = Double.NaN;
 	}
 
 	DoorPassengers(RevolvingDoorBlockEntity door) {
@@ -146,13 +148,14 @@ class DoorPassengers {
 		double distance = offset.horizontalDistance();
 		double angle = angleOf(offset);
 		boolean carrying = step != 0 && !door.isPushed();
+		float carryStep = Mth.clamp(step, -MAX_CARRY_STEP, MAX_CARRY_STEP);
 
 		if (carrying) {
 			if (isAtFarSide(passenger, offset) && isAtExit(offset)) {
 				startLeaving(entity, passenger, step);
 				return;
 			}
-			angle += Mth.clamp(step, -MAX_CARRY_STEP, MAX_CARRY_STEP);
+			angle += carryStep;
 			distance += Mth.clamp(CARRY_DISTANCE - distance, -CARRY_PULL, CARRY_PULL);
 		}
 		distance = keepOffPoleAndWalls(entity, offset, distance);
@@ -160,7 +163,10 @@ class DoorPassengers {
 		if (Math.abs(step) > MAX_CARRY_STEP) {
 			// The panels go around faster than the passenger, so there is no compartment to stay in.
 			passenger.compartment = compartmentAt(angle);
+			if (carrying && isTooWide(entity))
+				angle = passenger.dragAngle = Double.isNaN(passenger.dragAngle) ? angle : passenger.dragAngle + carryStep;
 		} else {
+			passenger.dragAngle = Double.NaN;
 			// Where they are in their compartment: -45 is at one panel, 45 at the other, and 0 halfway.
 			double compartmentMiddle = door.getAngle() + passenger.compartment * 90 + 45;
 			double inCompartment = Mth.wrapDegrees(angle - compartmentMiddle);
@@ -265,6 +271,15 @@ class DoorPassengers {
 		if (acrossPassage(offset) + halfWidth > HALF_OPENING)
 			distance = Math.min(distance, WALL_RADIUS - halfWidth);
 		return Math.max(distance, POLE_RADIUS + halfWidth);
+	}
+
+	/**
+	 * Camels and ravagers don't fit between the pole and the walls. They bump into a wall all the time, so turning them
+	 * from where they are gets them nowhere. The panels of a slow door drag them past it. In a door that is too fast for
+	 * that, the place they are taken to has to move on without them.
+	 */
+	private static boolean isTooWide(Entity entity) {
+		return entity.getBbWidth() > WALL_RADIUS - POLE_RADIUS;
 	}
 
 	private static double angleOf(Vec3 offset) {
