@@ -28,7 +28,8 @@ import net.minecraft.world.phys.Vec3;
  * in the same direction as a shaft with a positive speed turns.
  * <p>
  * Each player's own game decides where that player is, so this runs in two places: the server moves mobs and items, and
- * each client moves only its own player.
+ * each client moves only its own player. Someone who steers a horse or a boat is moved along with it, so then the door
+ * moves that instead.
  */
 class DoorPassengers {
 
@@ -124,12 +125,18 @@ class DoorPassengers {
 	}
 
 	private boolean isAffected(Entity entity) {
-		boolean isPlayer = entity instanceof Player;
-		if (entity.level().isClientSide() ? !(isPlayer && ((Player) entity).isLocalPlayer()) : isPlayer)
+		Player player = steeringPlayer(entity);
+		if (entity.level().isClientSide() ? player == null || !player.isLocalPlayer() : player != null)
 			return false;
 		return entity.isAlive() && !entity.isSpectator() && !entity.noPhysics && !entity.isPassenger()
-			&& !(entity.getControllingPassenger() instanceof Player)
 			&& !VersionDifferences.ignoresPushing(entity);
+	}
+
+	/** The player whose game decides where this is: the player itself, or whoever rides it. Null if the server decides. */
+	private static Player steeringPlayer(Entity entity) {
+		if (entity instanceof Player player)
+			return player;
+		return entity.getControllingPassenger() instanceof Player rider ? rider : null;
 	}
 
 	private Passenger enter(Entity entity, Vec3 middle) {
@@ -195,19 +202,32 @@ class DoorPassengers {
 	private void pushPanel(Entity entity, Passenger passenger, Vec3 offset, double inCompartment, double limit) {
 		if (passenger.pushPacketCooldown > 0)
 			passenger.pushPacketCooldown--;
-		if (!(entity instanceof Player player) || !player.isLocalPlayer() || door.isLocked())
+		if (!entity.level().isClientSide() || door.isLocked())
 			return;
-		if (Math.abs(inCompartment) < limit || passenger.pushPacketCooldown > 0)
+		// Someone too wide always touches the panels on both sides.
+		boolean tooWide = isTooWide(entity);
+		if (!tooWide && Math.abs(inCompartment) < limit || passenger.pushPacketCooldown > 0)
 			return;
 
 		// Touching a panel is not enough: it might have hit them from behind. They have to walk towards it.
-		Vec3 walked = entity.position()
-			.subtract(passenger.lastPosition);
-		double walkedAroundMiddle = (walked.x * offset.z - walked.z * offset.x) * Math.signum(inCompartment);
-		if (walkedAroundMiddle < 0.01)
+		Vec3 walked = entity instanceof Player ? entity.position()
+			.subtract(passenger.lastPosition) : steering(entity);
+		double walkedAroundMiddle = walked.x * offset.z - walked.z * offset.x;
+		boolean forward = walkedAroundMiddle > 0;
+		if (Math.abs(walkedAroundMiddle) < 0.01 || !tooWide && forward != inCompartment > 0)
 			return;
 		passenger.pushPacketCooldown = PUSH_PACKET_INTERVAL;
-		DoorNetwork.sendPush(door.getBlockPos(), inCompartment > 0);
+		DoorNetwork.sendPush(door.getBlockPos(), forward);
+	}
+
+	/**
+	 * Where a rider wants to go. Horses and boats snag on the curved walls, so they may not get anywhere until the door
+	 * turns.
+	 */
+	private static Vec3 steering(Entity vehicle) {
+		Player rider = steeringPlayer(vehicle);
+		return rider == null ? Vec3.ZERO : Vec3.directionFromRotation(0, vehicle.getYRot())
+			.scale(Math.signum(rider.zza));
 	}
 
 	// Leaving a powered door

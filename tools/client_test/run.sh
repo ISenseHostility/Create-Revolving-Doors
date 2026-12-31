@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plays with the doors in the real game, without a screen:
 #
-#     tools/client_test/run.sh <folder> [all|walks|building|leaving|sounds|looks|server|speed] [project]
+#     tools/client_test/run.sh <folder> [all|walks|riding|locked|overstress|building|leaving|sounds|looks|server|speed] [project]
 #
-# "all" is the default, and plays in singleplayer. "server" does the walks on a real server, which test_jars.py has to have
+# "all" is the default, and plays in singleplayer. "server" does the walks and rides on a real server, which test_jars.py has to have
 # installed before, and uses the finished jar there. "speed" measures frames and ticks next to 50 doors. Give it the
 # folder of another version of the project to compare that one, such as build/last-release/1.0.1.
 #
@@ -48,6 +48,9 @@ if [ "$mode" = server ]; then
         kill -0 $server 2> /dev/null || { echo "FAILED: the server did not start"; exit 1; }
         sleep 1
     done
+    # Create Fabric brings this along with its own item. Gradle leaves it out, and then the server refuses the game.
+    mkdir -p "$run/mods"
+    cp "$run"/server/.fabric/processedMods/porting_lib_gametest-*.jar "$run/mods" 2> /dev/null || true
 fi
 
 cd "$project"

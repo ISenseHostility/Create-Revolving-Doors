@@ -29,6 +29,8 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -46,6 +48,8 @@ public final class ClientTest {
 	private static final int MAX_WALK_TICKS = 100;
 	private static final int[] SPEEDS = { 8, 32, 48, 64, 96, 128, 256 };
 	private static final int MOMENTS = 4;
+	/** Mounts have to turn around first, and boats are slow to get going. */
+	private static final int MAX_RIDE_TICKS = 200;
 
 	private static final Minecraft MC = Minecraft.getInstance();
 	private static final String MODE = System.getenv()
@@ -79,14 +83,22 @@ public final class ClientTest {
 			prepare();
 			switch (MODE) {
 			case "speed" -> measureSpeed();
-			case "server" -> walks();
+			case "server" -> {
+				walks();
+				riding();
+			}
 			case "walks" -> walks();
+			case "riding" -> riding();
+			case "locked" -> lockedRiding();
+			case "overstress" -> overstress();
 			case "building" -> building();
 			case "leaving" -> leaving();
 			case "sounds" -> sounds();
 			case "looks" -> looks();
 			default -> {
 				walks();
+				riding();
+				overstress();
 				building();
 				leaving();
 				sounds();
@@ -189,6 +201,198 @@ public final class ClientTest {
 			check(what + ", which powers the shaft", powered[0], "");
 			check(what + ", and the door stops after that",
 				eventually(5, () -> speedOf(door) == 0) && eventually(5, () -> speedOnServer(door.above(2)) == 0), "");
+		}
+	}
+
+	// Riding
+
+	/** Whoever rides something doesn't move themselves, and what they ride has to follow the same rules as they do. */
+	private static void riding() throws IOException {
+		BlockPos door = new BlockPos(50, Y, 0);
+		command("gamemode creative");
+		goTo(new Vec3(58.5, Y, 0.5), 90, 0);
+		buildDoor(door, "z", 3);
+		command("gamemode survival");
+		for (int speed : SPEEDS)
+			for (int direction : new int[] { 1, -1 }) {
+				setMotor(door.below(), "up", speed * direction);
+				waitFor("the door to turn", 20, () -> speedOf(door) == speed * direction);
+				for (int moment = 0; moment < 2; moment++) {
+					ride("horse", door, speed * direction, moment, moment == 0 ? 1 : -1);
+					ride("boat", door, speed * direction, moment, moment == 0 ? -1 : 1);
+				}
+				ride("camel", door, speed * direction, 0, direction);
+			}
+
+		command("setblock " + at(door.below()) + " minecraft:grass_block");
+		command("setblock " + at(door.above(3)) + " create:shaft[axis=y]");
+		waitFor("the door to stop", 20, () -> speedOf(door) == 0);
+		for (String mount : new String[] { "horse", "boat", "camel" })
+			for (int moment = 0; moment < MOMENTS; moment++)
+				ride(mount, door, 0, moment, moment % 2 == 0 ? 1 : -1);
+
+		lockedRiding();
+	}
+
+	private static void lockedRiding() {
+		BlockPos door = new BlockPos(50, Y, 0);
+		command("gamemode creative");
+		goTo(new Vec3(58.5, Y, 4.5), 90, 0);
+		// Turned like this, every compartment is open to one side at most.
+		buildDoor(door.offset(12, 0, 0), "z", 3);
+		BlockPos locked = door.offset(12, 0, 0);
+		command("setblock " + at(locked.offset(2, 1, 0)) + " minecraft:redstone_block");
+		waitFor("the lock", 20, () -> onClient(() -> ((RevolvingDoorBlockEntity) MC.level.getBlockEntity(locked)).isLocked()));
+		for (String mount : new String[] { "horse", "boat", "camel" }) {
+			mount(mount, locked, 0.1, 1);
+			hold(MC.options.keyUp, true);
+			int start = ticks();
+			// The panel to the side is halfway through, and the middle of whoever rides has to stay in front of it.
+			double[] furthest = { -9 };
+			eventually(60, () -> {
+				furthest[0] = Math.max(furthest[0], onClient(() -> MC.player.getVehicle().getZ() - 0.5));
+				return ticks() - start > MAX_WALK_TICKS;
+			});
+			picture("locked-" + mount);
+			String where = onClient(() -> MC.player.getVehicle()
+				.position()
+				.toString());
+			hold(MC.options.keyUp, false);
+			check("a locked door stops someone on a " + mount, furthest[0] > -1.6 && furthest[0] < 0.1, "got to " + furthest[0] + ", now at " + where);
+			command("kill @e[tag=mount]");
+		}
+	}
+
+	private static void mount(String kind, BlockPos door, double x, int side) {
+		for (int attempt = 0; attempt < 10; attempt++)
+			if (tryToMount(kind, door, x, side))
+				return;
+		throw new IllegalStateException("The " + kind + " never stood still");
+	}
+
+	/** Animals can walk or look away before anyone sits on them. Returns false if that happened. */
+	private static boolean tryToMount(String kind, BlockPos door, double x, int side) {
+		command("kill @e[tag=mount]");
+		waitFor("getting off", 20, () -> onClient(() -> !MC.player.isPassenger()));
+		Vec3 start = new Vec3(door.getX() + 0.5 + x, Y, 0.5 - side * 3.5);
+		goTo(start, side > 0 ? 0 : 180, 0);
+		String pos = String.format(Locale.ROOT, " %.3f %d %.3f ", start.x, Y, start.z);
+		String data = "{Tags:[\"mount\"],Tame:1b,Rotation:[" + (side > 0 ? 0 : 180) + "f,0f],SaddleItem:{id:\"minecraft:saddle\",Count:1b,count:1}"
+			+ ",equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}";
+		// Boats got a name per kind of wood in 1.21.2.
+		if (!command("summon minecraft:" + (kind.equals("boat") ? "oak_boat" : kind) + pos + data).contains("Summoned"))
+			command("summon minecraft:" + kind + pos + data);
+		// Horses are born with a random speed.
+		if (kind.equals("horse"))
+			for (String name : new String[] { "minecraft:generic.movement_speed", "minecraft:movement_speed" })
+				command("attribute @e[tag=mount,limit=1] " + name + " base set 0.225");
+		waitFor("sitting on the " + kind, 20, () -> {
+			command("ride @s mount @e[tag=mount,limit=1]");
+			return eventually(2, () -> MC.player.isPassenger());
+		});
+		float yaw = side > 0 ? 0 : 180;
+		onClient(() -> MC.player.setYRot(yaw));
+		pause(5);
+		return onClient(() -> {
+			Entity mount = MC.player.getVehicle();
+			return mount != null && mount.position()
+				.distanceTo(start) < 0.05 && Math.abs(Mth.wrapDegrees(mount.getYRot() - yaw)) < 1
+				&& Math.abs(Mth.wrapDegrees(MC.player.getYRot() - yaw)) < 1;
+		});
+	}
+
+	/** Like {@link #walk}, but on the back of something, or in a boat. */
+	private static void ride(String kind, BlockPos door, int speed, int moment, int side) throws IOException {
+		String what = (speed == 0 ? "pushes through" : "rides through at " + speed + " RPM") + " on a " + kind + ", moment "
+			+ (moment + 1) + (side > 0 ? ", there" : ", back");
+		// Camels only just fit through the opening.
+		mount(kind, door, (moment - 1.5) * (kind.equals("camel") ? 0.1 : 0.15), side);
+		int complaints = complaints();
+		int start = ticks();
+		hold(MC.options.keyUp, true);
+		boolean[] pushed = { false };
+		boolean through = eventually(60, () -> {
+			pushed[0] |= Math.abs(speedOf(door)) == 16;
+			return (MC.player.getZ() - 0.5) * side > 2.2 || ticks() - start > MAX_RIDE_TICKS;
+		}) && onClient(() -> (MC.player.getZ() - 0.5) * side > 2.2);
+		int took = ticks() - start;
+		String where = onClient(() -> MC.player.position()
+			.toString());
+		hold(MC.options.keyUp, false);
+		if (!through)
+			picture("stuck-" + kind + speed + "-" + moment);
+		double[] apart = { 0 };
+		boolean agrees = eventually(10, () -> {
+			// Not the rider: the game and the server each have their own idea of where people sit on a camel.
+			apart[0] = positionOnServer("@e[tag=mount,limit=1]").distanceTo(onClient(() -> MC.player.getVehicle()
+				.position()));
+			return apart[0] < 0.2;
+		});
+		check(what, through && agrees && took <= MAX_RIDE_TICKS && complaints() == complaints && (speed != 0 || pushed[0]),
+			"through: " + through + " in " + took + " ticks, at " + where + ", server disagrees by " + apart[0] + ", moved wrongly: "
+				+ (complaints() - complaints) + ", pushed: " + pushed[0]);
+		command("kill @e[tag=mount]");
+		waitFor("getting off", 20, () -> !MC.player.isPassenger());
+	}
+
+	// Overstress
+
+	/** An overstressed door stands still. Whoever is inside has to be able to push their way out. */
+	private static void overstress() throws IOException {
+		BlockPos door = new BlockPos(500, Y, 0);
+		BlockPos below = door.below(2);
+		command("gamemode creative");
+		goTo(new Vec3(500.5, Y, 5.5), 180, 0);
+		command("fill 499 " + (Y - 2) + " -1 501 " + (Y - 2) + " 1 minecraft:air");
+		command("setblock " + at(door.below()) + " create:shaft[axis=y]");
+		buildDoor(below, "x", 1);
+		for (int layer = 0; layer < 2; layer++)
+			command("setblock " + at(door.above(layer)) + " create_revolving_doors:revolving_door[axis=z]{Angle:45f}");
+		command("setblock " + at(door.above(2)) + " create:crushing_wheel[axis=y]");
+		pause(10);
+		command("gamemode survival");
+
+		// Someone in the basement pushes all the time, but that isn't enough for a crushing wheel.
+		boolean[] pushing = { true };
+		Thread basement = new Thread(() -> {
+			while (pushing[0]) {
+				MC.getSingleplayerServer()
+					.execute(() -> {
+						if (MC.getSingleplayerServer()
+							.overworld()
+							.getBlockEntity(below) instanceof RevolvingDoorBlockEntity source)
+							source.push(true);
+					});
+				try {
+					Thread.sleep(50);
+				} catch (InterruptedException e) {
+					return;
+				}
+			}
+		}, "basement");
+		basement.setDaemon(true);
+		basement.start();
+		try {
+			waitFor("too much stress", 20, () -> onClient(() -> MC.level.getBlockEntity(door) instanceof RevolvingDoorBlockEntity entity
+				&& entity.isOverStressed() && entity.hasSource()));
+			for (int side : new int[] { 1, -1 }) {
+				command("setblock " + at(door) + " minecraft:air");
+				command("setblock " + at(door) + " create_revolving_doors:revolving_door[axis=z]{Angle:45f}");
+				waitFor("the door", 20, () -> onClient(() -> MC.level.getBlockEntity(door) instanceof RevolvingDoorBlockEntity entity
+					&& entity.isOverStressed() && entity.hasSource() && Math.abs(entity.getAngle() - 45) < 1));
+				goTo(new Vec3(501.35, Y, 0.5), side > 0 ? 0 : 180, 0);
+				int complaints = complaints();
+				int start = ticks();
+				hold(MC.options.keyUp, true);
+				boolean out = eventually(30, () -> (MC.player.getZ() - 0.5) * side > 1.5 || ticks() - start > MAX_WALK_TICKS)
+					&& onClient(() -> (MC.player.getZ() - 0.5) * side > 1.5);
+				hold(MC.options.keyUp, false);
+				check("someone gets out of an overstressed door" + (side > 0 ? ", there" : ", back"), out && complaints() == complaints,
+					onClient(() -> MC.player.position() + ", door at " + angleOf(door)));
+			}
+			check("the shaft doesn't turn when someone does that", speedOnServer(door) != 0 && speedOf(door.below()) == 0, "");
+		} finally {
+			pushing[0] = false;
 		}
 	}
 
@@ -595,10 +799,14 @@ public final class ClientTest {
 	}
 
 	private static Vec3 positionOnServer() {
+		return positionOnServer("@s");
+	}
+
+	private static Vec3 positionOnServer(String who) {
 		Matcher pos = Pattern.compile("\\[(-?[\\d.E-]+)d, (-?[\\d.E-]+)d, (-?[\\d.E-]+)d\\]")
-			.matcher(command("data get entity @s Pos"));
+			.matcher(command("data get entity " + who + " Pos"));
 		if (!pos.find())
-			throw new IllegalStateException("The server did not say where the player is");
+			throw new IllegalStateException("The server did not say where " + who + " is");
 		return new Vec3(Double.parseDouble(pos.group(1)), Double.parseDouble(pos.group(2)), Double.parseDouble(pos.group(3)));
 	}
 
@@ -617,12 +825,12 @@ public final class ClientTest {
 			MC.player.connection.sendCommand(command);
 		});
 		StringBuilder answer = new StringBuilder();
-		eventually(10, () -> {
+		eventually(10, () -> onClient(() -> {
 			for (Object message : (List<?>) field(Game.chat(MC), "allMessages"))
 				answer.append(((Component) invoke(message, "content")).getString())
 					.append('\n');
 			return answer.length() > 0;
-		});
+		}));
 		return answer.toString();
 	}
 

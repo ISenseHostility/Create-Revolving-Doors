@@ -43,9 +43,14 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -218,6 +223,50 @@ public class RevolvingDoorTests {
 			.byKey(CreateRevolvingDoors.id("revolving_door"))
 			.isPresent(), "The crafting recipe is missing");
 		helper.succeed();
+	}
+
+	/** Schematics and structure blocks can put everything the other way around, and in a mirror. */
+	@GameTest
+	public static void doorsStayWholeInARotatedStructure(GameTestHelper helper) {
+		buildDoor(helper, Axis.Z);
+		helper.startSequence()
+			.thenExecuteAfter(3, () -> {
+				ServerLevel level = helper.getLevel();
+				StructureTemplate structure = new StructureTemplate();
+				structure.fillFromWorld(level, helper.absolutePos(DOOR.offset(-1, 0, -1)), new BlockPos(3, 2, 3), false, null);
+				for (Rotation rotation : Rotation.values())
+					for (Mirror mirror : Mirror.values()) {
+						for (int layer = 0; layer < 2; layer++)
+							helper.setBlock(DOOR.above(layer), Blocks.AIR);
+						assertNoLayer(helper, 0);
+						assertNoLayer(helper, 1);
+
+						StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(rotation)
+							.setMirror(mirror);
+						BlockPos corner = helper.absolutePos(DOOR)
+							.subtract(StructureTemplate.calculateRelativePosition(settings, new BlockPos(1, 0, 1)));
+						structure.placeInWorld(level, corner, corner, settings, level.getRandom(), Block.UPDATE_CLIENTS);
+						// Before the doors get a chance to repair themselves.
+						Axis passage = rotation.ordinal() % 2 == 0 ? Axis.Z : Axis.X;
+						String how = rotation + " " + mirror;
+						for (int layer = 0; layer < 2; layer++) {
+							BlockPos middle = DOOR.above(layer);
+							assertEquals(helper.getBlockState(middle)
+								.getValue(RevolvingDoorBlock.PASSAGE), passage, "direction of layer " + layer + " after " + how);
+							for (BlockPos offset : DoorShape.PART_OFFSETS) {
+								BlockPos part = middle.offset(offset);
+								assertEquals(helper.getBlockState(part), RevolvingDoorPartBlock.stateFor(level, helper.absolutePos(part), offset, passage),
+									"part " + offset + " after " + how);
+							}
+						}
+					}
+			})
+			.thenExecuteAfter(4, () -> {
+				assertLayer(helper, 0, false, true);
+				assertLayer(helper, 1, true, false);
+				helper.assertBlockProperty(DOOR, RevolvingDoorBlock.PASSAGE, Axis.X);
+			})
+			.thenSucceed();
 	}
 
 	/** This is what a player's game sees when they leave: the blocks are gone, but the door still does something. */
@@ -588,6 +637,57 @@ public class RevolvingDoorTests {
 				assertLayer(helper, layer, layer == 2, layer == 0);
 			helper.succeed();
 		});
+	}
+
+	/**
+	 * One layer at the bottom is pushed all the time. That isn't enough to turn a crushing wheel, so the shaft stands
+	 * still. The door in between still has to let people out.
+	 */
+	@GameTest
+	public static void anOverstressedDoorGivesWayWithoutTurningTheShaft(GameTestHelper helper) {
+		buildDoor(helper, Axis.Z, 1);
+		BlockPos shaft = DOOR.above();
+		helper.setBlock(shaft, AllBlocks.SHAFT.getDefaultState());
+		for (int layer = 2; layer < 4; layer++)
+			helper.setBlock(DOOR.above(layer), ModContent.REVOLVING_DOOR.get()
+				.defaultBlockState());
+		helper.setBlock(DOOR.above(4), AllBlocks.CRUSHING_WHEEL.getDefaultState()
+			.setValue(BlockStateProperties.AXIS, Axis.Y));
+		BlockPos signal = DOOR.offset(2, 2, 0);
+		boolean[] pushing = { false };
+		helper.onEachTick(() -> {
+			if (helper.getTick() < 5)
+				return;
+			door(helper).push(true);
+			if (pushing[0])
+				layer(helper, 2).push(false);
+		});
+		float[] angle = new float[1];
+		helper.startSequence()
+			.thenExecuteAfter(20, () -> {
+				helper.assertTrue(layer(helper, 2).isOverStressed() && layer(helper, 2).hasSource(), "The door should be overstressed");
+				assertEquals(layer(helper, 2).getAngle(), 0f, "angle of a door that nobody pushes");
+				pushing[0] = true;
+			})
+			.thenExecuteAfter(20, () -> {
+				angle[0] = layer(helper, 2).getAngle();
+				helper.assertTrue(angle[0] > 180, "The door does not give way, or it turns the wrong way: " + angle[0]);
+				assertEquals(layer(helper, 3).getAngle(), angle[0], "angle of the other layer");
+				assertEquals(blockEntity(helper, shaft, KineticBlockEntity.class).getSpeed(), 0f, "speed of the overstressed shaft");
+				helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+				angle[0] = layer(helper, 2).getAngle();
+			})
+			.thenExecuteAfter(10, () -> {
+				assertEquals(layer(helper, 2).getAngle(), angle[0], "angle of the locked door");
+				helper.setBlock(signal, Blocks.AIR);
+			})
+			.thenExecuteAfter(10, () -> {
+				helper.assertTrue(layer(helper, 2).getAngle() != angle[0], "The door does not turn after it unlocked");
+				pushing[0] = false;
+			})
+			.thenExecuteAfter(10, () -> angle[0] = layer(helper, 2).getAngle())
+			.thenExecuteAfter(5, () -> assertEquals(layer(helper, 2).getAngle(), angle[0], "angle after letting go"))
+			.thenSucceed();
 	}
 
 	// Redstone

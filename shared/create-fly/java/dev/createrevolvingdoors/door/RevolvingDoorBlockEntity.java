@@ -52,6 +52,10 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	private boolean locked;
 	private int pushTicks;
 	private boolean pushedForward;
+	/** Like pushTicks, but for a door that something else drives. That door can't drive the shaft itself. */
+	private int slipTicks;
+	/** Which way someone turns the panels while the shaft is overstressed: 1, -1, or 0 if nobody does. */
+	private int slipDirection;
 	private int pulseTicks;
 	/** How many layers the door has. Only kept up to date in the bottom one. */
 	private int height = 1;
@@ -96,6 +100,9 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 		if (!level.isClientSide()) {
 			if (pushTicks > 0 && --pushTicks == 0)
 				updateGeneratedRotation();
+			if (slipTicks > 0)
+				slipTicks--;
+			updateSlip();
 			if (pulseTicks > 0 && --pulseTicks == 0)
 				updateComparators();
 		}
@@ -143,9 +150,14 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 
 	// State the rest of the mod asks for
 
-	/** How far the panels turn each tick. The shaft underneath can be turning while this is 0, if the door is locked. */
+	/**
+	 * How far the panels turn each tick. The shaft underneath can be turning while this is 0, if the door is locked. It
+	 * can also be the other way around, if the shaft is overstressed and someone pushes the panels.
+	 */
 	public float getDegreesPerTick() {
-		return locked ? 0 : convertToAngular(getSpeed());
+		if (locked)
+			return 0;
+		return convertToAngular(slipDirection != 0 ? slipDirection * PUSH_RPM : getSpeed());
 	}
 
 	public float getAngle() {
@@ -162,6 +174,10 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 
 	/** True while the door is turning only because someone pushes it. */
 	public boolean isPushed() {
+		return slipDirection != 0 || drivesShaft();
+	}
+
+	private boolean drivesShaft() {
 		return getTheoreticalSpeed() != 0 && !hasSource();
 	}
 
@@ -185,10 +201,17 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 			door.push(forward);
 	}
 
-	/** Call this every few ticks for as long as someone pushes. Does nothing if the door is locked or powered. */
+	/** Call this every few ticks for as long as someone pushes. Does nothing if the door is locked or already turning. */
 	public void push(boolean forward) {
-		if (level.isClientSide() || locked || hasSource())
+		if (level.isClientSide() || locked)
 			return;
+		if (hasSource()) {
+			if (isOverStressed()) {
+				slipTicks = PUSH_TICKS;
+				pushedForward = forward;
+			}
+			return;
+		}
 		boolean changed = pushTicks == 0 || pushedForward != forward;
 		pushTicks = PUSH_TICKS;
 		pushedForward = forward;
@@ -196,11 +219,24 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 			updateGeneratedRotation();
 	}
 
+	/**
+	 * An overstressed shaft stands still. The panels still give way to whoever pushes them, without turning the shaft, or
+	 * people would be stuck in the door until someone else fixes it.
+	 */
+	private void updateSlip() {
+		boolean slipping = isOverStressed() && !locked && (hasSource() ? slipTicks : pushTicks) > 0;
+		int direction = slipping ? pushedForward ? 1 : -1 : 0;
+		if (direction == slipDirection)
+			return;
+		slipDirection = direction;
+		sendData();
+	}
+
 	@Override
 	public float getGeneratedSpeed() {
 		// Players' games don't know about the push itself, but they can tell from the result. Goggles need this.
 		if (level != null && level.isClientSide())
-			return isPushed() ? getTheoreticalSpeed() : 0;
+			return drivesShaft() ? getTheoreticalSpeed() : 0;
 		if (pushTicks == 0)
 			return 0;
 		return pushedForward ? PUSH_RPM : -PUSH_RPM;
@@ -270,6 +306,8 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	protected void write(ValueOutput output, boolean clientPacket) {
 		output.putFloat("Angle", angle);
 		output.putBoolean("Locked", locked);
+		if (clientPacket)
+			output.putInt("Slip", slipDirection);
 		super.write(output, clientPacket);
 	}
 
@@ -277,6 +315,7 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	protected void read(ValueInput input, boolean clientPacket) {
 		angle = previousAngle = input.getFloatOr("Angle", 0);
 		locked = input.getBooleanOr("Locked", false);
+		slipDirection = input.getIntOr("Slip", 0);
 		super.read(input, clientPacket);
 	}
 

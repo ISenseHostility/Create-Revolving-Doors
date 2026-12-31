@@ -23,6 +23,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -81,6 +82,17 @@ public class RevolvingDoorBlock extends KineticBlock
 		BlockStressValues.IMPACTS.register(door, () -> RevolvingDoorBlockEntity.STRESS_IMPACT);
 		BlockStressValues.CAPACITIES.register(door, () -> RevolvingDoorBlockEntity.PUSH_STRESS_CAPACITY);
 		BlockStressValues.setGeneratorSpeed(door, RevolvingDoorBlockEntity.PUSH_RPM);
+	}
+
+	/** For schematics and structures that are placed another way around. A mirrored door looks the same. */
+	@Override
+	public BlockState rotate(BlockState state, Rotation rotation) {
+		return state.setValue(PASSAGE, rotate(state.getValue(PASSAGE), rotation));
+	}
+
+	static Axis rotate(Axis passage, Rotation rotation) {
+		boolean swap = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+		return swap ? (passage == Axis.X ? Axis.Z : Axis.X) : passage;
 	}
 
 	// Rotation

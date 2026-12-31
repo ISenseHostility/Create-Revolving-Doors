@@ -20,7 +20,9 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -88,6 +90,24 @@ public class RevolvingDoorPartBlock extends VersionedBlock implements IWrenchabl
 	 */
 	static boolean isLeftFromOldDoor(BlockState state) {
 		return state.getBlock() instanceof RevolvingDoorPartBlock && state.getValue(X) == 1 && state.getValue(Z) == 1;
+	}
+
+	/** For schematics and structures that are placed another way around. */
+	@Override
+	public BlockState rotate(BlockState state, Rotation rotation) {
+		BlockPos offset = new BlockPos(state.getValue(X) - 1, 0, state.getValue(Z) - 1).rotate(rotation);
+		return state.setValue(X, offset.getX() + 1)
+			.setValue(Z, offset.getZ() + 1)
+			.setValue(PASSAGE, RevolvingDoorBlock.rotate(state.getValue(PASSAGE), rotation));
+	}
+
+	@Override
+	public BlockState mirror(BlockState state, Mirror mirror) {
+		return switch (mirror) {
+		case FRONT_BACK -> state.setValue(X, 2 - state.getValue(X));
+		case LEFT_RIGHT -> state.setValue(Z, 2 - state.getValue(Z));
+		case NONE -> state;
+		};
 	}
 
 	private static void withDoor(Level level, BlockPos pos, BlockState state, Consumer<RevolvingDoorBlockEntity> action) {

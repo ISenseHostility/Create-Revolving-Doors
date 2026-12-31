@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
@@ -73,12 +74,18 @@ public final class DoorShape {
 	 * <p>
 	 * A player's own game stops them at the curved walls. The server only checks the result, in one straight line per
 	 * tick. That line cuts through the walls when a fast door swings them around, and then the server would put them back.
-	 * So on the server, players only bump into the roof.
+	 * So on the server, players only bump into the roof. The same goes for whatever they steer, such as a horse or a boat.
 	 */
 	public static VoxelShape getCollision(Axis passage, boolean roof, int x, int z, CollisionContext context) {
-		if (context instanceof EntityCollisionContext someone && someone.getEntity() instanceof ServerPlayer)
+		if (context instanceof EntityCollisionContext someone && isMovedByPlayer(someone.getEntity()))
 			return roof ? ROOF : Shapes.empty();
 		return getCollision(passage, roof, x, z);
+	}
+
+	/** @param entity null if the game asks about nobody in particular */
+	private static boolean isMovedByPlayer(Entity entity) {
+		return entity instanceof ServerPlayer
+			|| entity != null && entity.getControllingPassenger() instanceof ServerPlayer;
 	}
 
 	/** What you can click on. Takes the same values as {@link #getCollision(Axis, boolean, int, int)}. */

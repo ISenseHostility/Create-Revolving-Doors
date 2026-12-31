@@ -17,7 +17,7 @@ public abstract class VersionedKineticBlockEntity extends GeneratingKineticBlock
 
 	@Override
 	protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-		writeDoor(tag);
+		writeDoor(tag, clientPacket);
 		super.write(tag, registries, clientPacket);
 	}
 
@@ -27,7 +27,7 @@ public abstract class VersionedKineticBlockEntity extends GeneratingKineticBlock
 		super.read(tag, registries, clientPacket);
 	}
 
-	protected abstract void writeDoor(CompoundTag tag);
+	protected abstract void writeDoor(CompoundTag tag, boolean clientPacket);
 
 	protected abstract void readDoor(CompoundTag tag);
 }
