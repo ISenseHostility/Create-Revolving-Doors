@@ -32,14 +32,14 @@ Push through one to make rotation, or power it and get carried through.
     <td width="50%" valign="top">
       <img src="branding/push.gif" alt="Someone pushes a revolving door around, which powers a millstone" width="100%">
       <h3>Push it</h3>
-      Walk into a panel and the door turns at 16 RPM. For as long as you push, the shafts above and below it get 64 SU. That is enough for a small machine.
+      Walk into a panel and the door turns at 16 RPM. For as long as you push, the shafts above and below it get 64 SU. That is enough for a small machine. If the shafts are overstressed, only the door turns, so you can always get out.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="branding/power.gif" alt="People walk through a powered revolving door in both directions" width="100%">
       <h3>Power it</h3>
-      Connect a shaft above or below the middle, and the door carries players, mobs and items to the other side, in both directions at once. The faster it turns, the farther it throws them out. Stand close by to hear its panels brush along the walls.
+      Connect a shaft above or below the middle, and the door carries players, mobs and items to the other side, in both directions at once. That also works on a horse, in a boat, or on a camel if the door has three layers. The faster it turns, the farther it throws them out. Stand close by to hear its panels brush along the walls.
     </td>
     <td width="50%" valign="top">
       <img src="branding/redstone.gif" alt="A lamp blinks as a revolving door turns, until a lever locks it with someone inside" width="100%">

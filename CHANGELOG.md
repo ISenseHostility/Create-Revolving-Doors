@@ -2,6 +2,13 @@
 
 Each version has a heading with its number. The text below it also ends up on CurseForge when you publish.
 
+## 1.2.0
+
+- The server and the players have to update together.
+- Doors now work for players on horses, on camels and in boats. A turning door carries you through, you can push it from the saddle, and a locked door stops you. Camels need a door of three layers. Before, you went straight through the panels.
+- Fixed players getting trapped in a door that stops because its shafts are overstressed. You can now push the panels of such a door around by hand. That doesn't turn the shafts.
+- Fixed doors facing the wrong way when a schematic or a structure is placed rotated.
+
 ## 1.1.0
 
 - Fixed a crash when a player leaves a door behind, for example by teleporting or respawning.
