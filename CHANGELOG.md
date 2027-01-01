@@ -2,6 +2,11 @@
 
 Each version has a heading with its number. The text below it also ends up on CurseForge when you publish.
 
+## 1.3.0
+
+- Villagers now walk into doors by themselves. They plan a route through a door of at least two layers while something turns its shaft, for example to get to work or to bed. Other mobs that can open or break wooden doors do that too. For all others the door stays a wall, and so does a door that is locked or stands still.
+- Fixed mobs and items seeming to go through the glass panels after the game or the server stuttered. The panels you see now get back in step with the server within a few seconds.
+
 ## 1.2.0
 
 - The server and the players have to update together.
