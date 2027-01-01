@@ -3,5 +3,5 @@
   "1.0.1": {"status": "published", "commit": "9d1e35d", "files": {}},
   "1.1.0": {"status": "published", "commit": "55d082c", "files": {"forge-1.20.1": 10729586, "fabric-1.20.1": 10729587, "neoforge-1.21.1": 10729589, "fabric-26.1.2": 10729590, "fabric-26.2": 10729591, "fabric-26.3": 10729593}},
   "1.2.0": {"status": "published", "commit": "7533975", "files": {"forge-1.20.1": 10761925, "fabric-1.20.1": 10761926, "neoforge-1.21.1": 10761928, "fabric-26.1.2": 10761929, "fabric-26.2": 10761930, "fabric-26.3": 10761932}},
-  "1.3.0": {"status": "publishing", "commit": "5668e90", "files": {"forge-1.20.1": 10789163, "fabric-1.20.1": 10789164, "neoforge-1.21.1": 10789165, "fabric-26.1.2": 10789167, "fabric-26.2": 10789169, "fabric-26.3": 10789170}}
+  "1.3.0": {"status": "published", "commit": "5668e90", "files": {"forge-1.20.1": 10789163, "fabric-1.20.1": 10789164, "neoforge-1.21.1": 10789165, "fabric-26.1.2": 10789167, "fabric-26.2": 10789169, "fabric-26.3": 10789170}}
 }
