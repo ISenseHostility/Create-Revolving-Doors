@@ -255,6 +255,22 @@ public class RevolvingDoorBlock extends KineticBlock
 			.orElse(0);
 	}
 
+	// Mobs
+
+	/**
+	 * Whether a block is on the way through a door that carries people. Mobs that can open or break wooden doors, such as
+	 * villagers, walk into it by themselves. To all others the door is a wall.
+	 */
+	public static boolean isWayThrough(BlockGetter level, BlockPos pos) {
+		BlockPos middle = findMiddle(level, pos);
+		if (middle == null || !(level.getBlockEntity(middle) instanceof RevolvingDoorBlockEntity door))
+			return false;
+		// The curved walls are on both sides of the passage.
+		Axis across = door.getBlockState()
+			.getValue(PASSAGE) == Axis.X ? Axis.Z : Axis.X;
+		return pos.get(across) == middle.get(across) && door.isWayThrough();
+	}
+
 	// Shape
 
 	@Override
@@ -267,7 +283,7 @@ public class RevolvingDoorBlock extends KineticBlock
 		return DoorShape.getCollision(state.getValue(PASSAGE), state.getValue(TOP), 1, 1);
 	}
 
-	/** Mobs can't plan a route through something that moves, so they treat the door as a wall. */
+	/** Mobs can't plan a route through something that moves, unless it carries them. */
 	@Override
 	protected boolean isPathfindable(BlockState state, PathComputationType type) {
 		return false;

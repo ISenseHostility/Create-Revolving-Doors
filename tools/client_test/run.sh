@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plays with the doors in the real game, without a screen:
 #
-#     tools/client_test/run.sh <folder> [all|walks|riding|locked|overstress|building|leaving|sounds|looks|server|speed] [project]
+#     tools/client_test/run.sh <folder> [all|walks|riding|locked|overstress|building|leaving|stutter|sounds|looks|server|speed] [project]
 #
 # "all" is the default, and plays in singleplayer. "server" does the walks and rides on a real server, which test_jars.py has to have
 # installed before, and uses the finished jar there. "speed" measures frames and ticks next to 50 doors. Give it the

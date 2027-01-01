@@ -93,6 +93,7 @@ public final class ClientTest {
 			case "overstress" -> overstress();
 			case "building" -> building();
 			case "leaving" -> leaving();
+			case "stutter" -> stutter();
 			case "sounds" -> sounds();
 			case "looks" -> looks();
 			default -> {
@@ -101,6 +102,7 @@ public final class ClientTest {
 				overstress();
 				building();
 				leaving();
+				stutter();
 				sounds();
 				looks();
 			}
@@ -504,6 +506,61 @@ public final class ClientTest {
 			pause(20);
 		}
 		check("leaving a turning door behind doesn't crash the game", MC.level != null, "");
+	}
+
+	// Stuttering
+
+	/** A game that stands still for a moment misses a part of the turn. Its panels have to get back to where the server has them. */
+	private static void stutter() {
+		BlockPos door = new BlockPos(600, Y, 0);
+		command("gamemode creative");
+		goTo(new Vec3(600.5, Y, 5.5), 180, 0);
+		buildDoor(door, "z", 2);
+		for (int speed : new int[] { 8, -32 }) {
+			setMotor(door.below(), "up", speed);
+			waitFor("the door to turn", 20, () -> speedOf(door) == speed);
+			double perTick = Math.abs(speed) * 0.3;
+			boolean wasApart = false;
+			for (int attempt = 0; attempt < 20 && !wasApart; attempt++) {
+				long pause = 1000 + attempt * 130;
+				onClient(() -> sleep(pause));
+				pause(2);
+				// Clearly more than what still counts as together below.
+				wasApart = apart(door) > Math.max(20, perTick * 2 + 10);
+			}
+			check("a game that stutters misses a part of the turn at " + speed + " RPM", wasApart, "");
+			// The game and the server never tick at exactly the same moment.
+			boolean together = eventually(20, () -> apart(door) <= perTick * 2 + 1);
+			check("and then gets back in step with the server", together, apart(door) + " degrees apart");
+			pause(100);
+			double[] most = { 0 };
+			for (int i = 0; i < 40; i++) {
+				most[0] = Math.max(most[0], apart(door));
+				pause(2);
+			}
+			check("and stays there", most[0] <= perTick * 3 + 1, most[0] + " degrees apart");
+		}
+		command("setblock " + at(door.offset(2, 1, 0)) + " minecraft:redstone_block");
+		check("a locked door is at the same angle on both sides", eventually(10, () -> apart(door) < 0.01), apart(door) + " degrees apart");
+	}
+
+	/** How many degrees the panels in this game are from those on the server. All four look the same. */
+	private static double apart(BlockPos door) {
+		float here = angleOf(door);
+		float there = MC.getSingleplayerServer()
+			.submit(() -> ((RevolvingDoorBlockEntity) MC.getSingleplayerServer()
+				.overworld()
+				.getBlockEntity(door)).getAngle())
+			.join();
+		return Math.abs(Mth.wrapDegrees((here - there) * 4) / 4);
+	}
+
+	private static void sleep(long milliseconds) {
+		try {
+			Thread.sleep(milliseconds);
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	// Sounds

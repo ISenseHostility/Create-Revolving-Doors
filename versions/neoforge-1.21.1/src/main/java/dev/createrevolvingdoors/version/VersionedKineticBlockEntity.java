@@ -5,6 +5,7 @@ import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,11 +24,18 @@ public abstract class VersionedKineticBlockEntity extends GeneratingKineticBlock
 
 	@Override
 	protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-		readDoor(tag);
+		readDoor(tag, clientPacket);
 		super.read(tag, registries, clientPacket);
+	}
+
+	/** The game remembers how mobs see a block. Call this if that changes while the block itself doesn't. */
+	protected void forgetPathType(BlockPos pos) {
+		if (level instanceof ServerLevel serverLevel)
+			serverLevel.getPathTypeCache()
+				.invalidate(pos);
 	}
 
 	protected abstract void writeDoor(CompoundTag tag, boolean clientPacket);
 
-	protected abstract void readDoor(CompoundTag tag);
+	protected abstract void readDoor(CompoundTag tag, boolean clientPacket);
 }

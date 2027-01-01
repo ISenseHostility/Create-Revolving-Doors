@@ -347,6 +347,7 @@ CARRYING = [Door(f'carry{rpm}', 72 + 32 * (i % 3), 8 + 32 * (i // 3), motor='bel
 # Sniffers are too wide to turn along with a fast door, but still have to get out of it.
 WIDE = [Door('wide128', 104, 72, height=3, motor='below', rpm=128), Door('wide-256', 136, 72, height=3, motor='above', rpm=-256, axis='x')]
 PULSING = Door('pulsing', 72, 72, motor='below', rpm=16)
+COMMUTING = Door('commuting', 72, 136, motor='below', rpm=32)
 
 
 class Checks:
@@ -480,6 +481,23 @@ def check_comparator(server, checks):
     checks.check('a comparator does not lock the door', not PULSING.is_locked(server))
 
 
+def check_commuting(server, checks):
+    """A villager without a job in a closed room, and work on the other side of the only door."""
+    door = COMMUTING
+    wall = 'minecraft:smooth_stone'
+    server.run('time set noon', f'fill {at(door.offset(-6, 0, -6))} {at(door.offset(6, 2, 6))} {wall} outline',
+               f'fill {at(door.offset(-5, 0, -5))} {at(door.offset(5, 2, 5))} minecraft:air',
+               f'fill {at(door.offset(-5, 0, 0))} {at(door.offset(-2, 2, 0))} {wall}',
+               f'fill {at(door.offset(2, 0, 0))} {at(door.offset(5, 2, 0))} {wall}')
+    door.build(server)
+    checks.check('the door for the villager is complete', eventually(lambda: door.has_shape(server)))
+    server.run(f'summon minecraft:villager {at(door.side(-4))} {{Tags:["commuter"],PersistenceRequired:1b}}',
+               f'setblock {at(door.offset(3, 0, 4))} minecraft:lectern')
+    there = lambda: (server.number('data get entity @e[tag=commuter,limit=1] Pos[2]') or 0) > door.pos[2] + 0.5 + 1.4
+    checks.check('a villager walks through a turning door to get to work', eventually(there, 120))
+    server.run('kill @e[tag=commuter]')
+
+
 def test(name, port, previous):
     checks = Checks(name)
     folder = EXTRA.get(name, name)
@@ -537,6 +555,7 @@ def test(name, port, previous):
         check_carrying(server, checks, CARRYING)
         check_carrying(server, checks, WIDE, kinds=['sniffer'])
         check_comparator(server, checks)
+        check_commuting(server, checks)
 
     session(jar_of(previous, folder), with_last_release)
     session(jar_of(ROOT, folder), with_new_jar)

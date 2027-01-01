@@ -217,7 +217,7 @@ public class RevolvingDoorPartBlock extends Block implements IWrenchable, IProxy
 		return RenderShape.INVISIBLE;
 	}
 
-	/** Mobs can't plan a route through something that moves, so they treat the door as a wall. */
+	/** Mobs can't plan a route through something that moves, unless it carries them. */
 	@Override
 	protected boolean isPathfindable(BlockState state, PathComputationType type) {
 		return false;

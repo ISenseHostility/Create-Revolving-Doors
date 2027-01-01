@@ -50,6 +50,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -358,6 +359,57 @@ public class RevolvingDoorTests {
 			if (along(helper, villager, Axis.Z) > 1.4)
 				helper.succeed();
 		});
+	}
+
+	/** Anyone who can open wooden doors plans a route through a door that turns, but not through one that stands still. */
+	@GameTest(structure = EMPTY_ROOM, maxTicks = 400)
+	public void villagersWalkIntoATurningDoorByThemselves(GameTestHelper helper) {
+		buildDoor(helper, Axis.Z);
+		// A room with a wall in the middle, so that there is no other way to the other side.
+		for (int x = 0; x < 11; x++)
+			for (int z = 0; z < 11; z++)
+				if (x == 0 || z == 0 || x == 10 || z == 10 || z == 5 && Math.abs(x - 5) > 1)
+					for (int y = 2; y < 5; y++)
+						helper.setBlock(x, y, z, Blocks.SMOOTH_STONE);
+		BlockPos signal = DOOR.offset(2, 1, 0);
+		BlockPos goal = helper.absolutePos(DOOR.offset(0, 0, 4));
+		Mob[] mobs = new Mob[2];
+		helper.startSequence()
+			.thenExecuteAfter(5, () -> {
+				mobs[0] = helper.spawn(mobType("villager"), relativeToDoor(Axis.Z, 0, -3));
+				mobs[1] = helper.spawn(mobType("cow"), relativeToDoor(Axis.Z, 2, -3));
+			})
+			.thenExecuteAfter(10, () -> {
+				helper.assertFalse(hasRoute(mobs[0], goal), "The villager wants to go through a door that stands still");
+				addMotor(helper, 32);
+			})
+			.thenExecuteAfter(10, () -> {
+				helper.assertFalse(hasRoute(mobs[1], goal), "The cow wants to go through the door");
+				helper.assertTrue(hasRoute(mobs[0], goal), "The villager doesn't want to go through the turning door");
+				helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+			})
+			.thenExecuteAfter(5, () -> {
+				helper.assertFalse(hasRoute(mobs[0], goal), "The villager wants to go through a locked door");
+				helper.setBlock(signal, Blocks.SMOOTH_STONE);
+			})
+			.thenWaitUntil(() -> {
+				// Villagers have their own plans too, so keep reminding this one.
+				if (helper.getTick() % 20 == 0 || mobs[0].getNavigation()
+					.isDone())
+					mobs[0].getNavigation()
+						.moveTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5, 0.5);
+				helper.assertTrue(along(helper, mobs[0], Axis.Z) > 1.4, "The villager did not walk through the door");
+			})
+			.thenExecute(() -> helper.assertTrue(along(helper, mobs[1], Axis.Z) < -0.9, "The cow went along"))
+			.thenSucceed();
+	}
+
+	private static boolean hasRoute(Mob mob, BlockPos goal) {
+		mob.getNavigation()
+			.stop();
+		Path route = mob.getNavigation()
+			.createPath(goal, 0);
+		return route != null && route.canReach();
 	}
 
 	// Carrying
@@ -772,9 +824,12 @@ public class RevolvingDoorTests {
 
 	/** Looks mobs up by name, because the list of them moved to a different class in Minecraft 26.2. */
 	@SuppressWarnings("unchecked")
+	private static EntityType<Mob> mobType(String name) {
+		return (EntityType<Mob>) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(name));
+	}
+
 	private static Entity spawnMob(GameTestHelper helper, String name, Vec3 pos) {
-		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(name));
-		return helper.spawnWithNoFreeWill((EntityType<Mob>) type, pos);
+		return helper.spawnWithNoFreeWill(mobType(name), pos);
 	}
 
 	/**

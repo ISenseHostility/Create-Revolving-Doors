@@ -22,11 +22,14 @@ public abstract class VersionedKineticBlockEntity extends GeneratingKineticBlock
 
 	@Override
 	protected void read(CompoundTag tag, boolean clientPacket) {
-		readDoor(tag);
+		readDoor(tag, clientPacket);
 		super.read(tag, clientPacket);
 	}
 
+	/** Newer versions of the game remember how mobs see a block. This one looks every time. */
+	protected void forgetPathType(BlockPos pos) {}
+
 	protected abstract void writeDoor(CompoundTag tag, boolean clientPacket);
 
-	protected abstract void readDoor(CompoundTag tag);
+	protected abstract void readDoor(CompoundTag tag, boolean clientPacket);
 }

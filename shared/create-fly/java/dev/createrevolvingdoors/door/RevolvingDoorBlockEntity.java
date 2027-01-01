@@ -7,6 +7,7 @@ import com.zurrtum.create.content.kinetics.base.GeneratingKineticBlockEntity;
 
 import dev.createrevolvingdoors.ModContent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -39,6 +40,10 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	private static final int PUSH_TICKS = 6;
 	/** Comparators need at least 3 ticks to reliably notice a signal. */
 	private static final int PULSE_TICKS = 4;
+	/** How often the server tells everybody's game where the panels of a turning door are. */
+	private static final int REPORT_INTERVAL = 60;
+	/** How far the panels of a door that stands still may move each tick to get back in step with the server. */
+	private static final float MAX_CATCH_UP = 5;
 
 	/** Players can only push doors that are this close, whatever their game says. */
 	private static final double MAX_PUSH_DISTANCE = 3;
@@ -49,6 +54,12 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	/** In degrees, from 0 up to 360. */
 	private float angle;
 	private float previousAngle;
+	/** False until the server has told this game the angle once. The next times, the panels don't jump to it. */
+	private boolean knowsAngle;
+	/** The angle the server just told this game, or NaN. */
+	private float reportedAngle = Float.NaN;
+	/** How many degrees the panels in this game still have to go to be in step with the server. */
+	private float behind;
 	private boolean locked;
 	private int pushTicks;
 	private boolean pushedForward;
@@ -59,6 +70,7 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	private int pulseTicks;
 	/** How many layers the door has. Only kept up to date in the bottom one. */
 	private int height = 1;
+	private boolean wasWayThrough;
 
 	public RevolvingDoorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -83,15 +95,21 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 		List<RevolvingDoorBlockEntity> layers = isBottomLayer() ? getLayers() : List.of();
 		height = Math.max(1, layers.size());
 		updateStress();
-		if (layers.isEmpty())
+		if (layers.isEmpty()) {
+			wasWayThrough = false;
 			return;
+		}
 
 		float step = getDegreesPerTick();
 		turn(step);
 		for (RevolvingDoorBlockEntity layer : layers) {
 			layer.previousAngle = previousAngle;
 			layer.angle = angle;
+			layer.reportedAngle = Float.NaN;
 		}
+		if (!level.isClientSide() && step != 0 && Math.floorMod(level.getGameTime() + worldPosition.hashCode(), REPORT_INTERVAL) == 0)
+			sendData();
+		updateWayThrough();
 		passengers.tick(step, height);
 		sounds.tick(step, height);
 	}
@@ -111,7 +129,7 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 	private void turn(float step) {
 		int quarterBefore = Mth.floor(angle / 90);
 		previousAngle = angle;
-		angle += step;
+		angle += step + catchUp(step);
 
 		// Keep the angle small. Both values move together so the animation doesn't jump.
 		float wrapped = Mth.positiveModulo(angle, 360);
@@ -124,6 +142,35 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 			if (!alreadyOn)
 				updateComparators();
 		}
+	}
+
+	/**
+	 * Takes over the server's angle. A game or a server that stutters misses some ticks, and then the two don't agree
+	 * anymore. Mobs seem to walk through the panels if that isn't put right.
+	 */
+	private void readAngle(float serverAngle, boolean clientPacket) {
+		if (clientPacket && knowsAngle) {
+			reportedAngle = serverAngle;
+			return;
+		}
+		angle = previousAngle = serverAngle;
+		knowsAngle = clientPacket;
+	}
+
+	/** How much further to turn this tick to get back in step with the server. */
+	private float catchUp(float step) {
+		if (!Float.isNaN(reportedAngle)) {
+			// The four panels look the same, so the nearest one will do.
+			behind = Mth.wrapDegrees((reportedAngle - angle) * 4) / 4;
+			reportedAngle = Float.NaN;
+			// Messages can take a tick more or less to arrive, and that is no reason to wobble.
+			if (Math.abs(behind) <= Math.abs(step))
+				behind = 0;
+		}
+		float limit = step == 0 ? MAX_CATCH_UP : Math.max(1, Math.abs(step) / 2);
+		float now = Mth.clamp(behind, -limit, limit);
+		behind -= now;
+		return now;
 	}
 
 	// Layers
@@ -183,6 +230,28 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 
 	public int getComparatorOutput() {
 		return getBottomLayer().pulseTicks > 0 ? 15 : 0;
+	}
+
+	// Mobs that walk in by themselves
+
+	/** Whether mobs can count on this door to carry them, if there is enough room for their head. */
+	boolean isWayThrough() {
+		RevolvingDoorBlockEntity bottom = getBottomLayer();
+		return bottom.height > 1 && bottom.getDegreesPerTick() != 0 && !bottom.isPushed();
+	}
+
+	/** The game remembers which blocks mobs can walk through, and doesn't notice when a door starts or stops turning. */
+	private void updateWayThrough() {
+		if (level.isClientSide() || isWayThrough() == wasWayThrough)
+			return;
+		wasWayThrough = !wasWayThrough;
+		DoorShape.forEachBlock(worldPosition, height, this::forgetPathType);
+	}
+
+	private void forgetPathType(BlockPos pos) {
+		if (level instanceof ServerLevel serverLevel)
+			serverLevel.getPathTypeCache()
+				.invalidate(pos);
 	}
 
 	// Pushing
@@ -313,7 +382,7 @@ public class RevolvingDoorBlockEntity extends GeneratingKineticBlockEntity {
 
 	@Override
 	protected void read(ValueInput input, boolean clientPacket) {
-		angle = previousAngle = input.getFloatOr("Angle", 0);
+		readAngle(input.getFloatOr("Angle", 0), clientPacket);
 		locked = input.getBooleanOr("Locked", false);
 		slipDirection = input.getIntOr("Slip", 0);
 		super.read(input, clientPacket);
