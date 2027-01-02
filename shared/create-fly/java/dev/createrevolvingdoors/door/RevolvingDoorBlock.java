@@ -71,6 +71,9 @@ public class RevolvingDoorBlock extends KineticBlock
 			.strength(2f)
 			.sound(SoundType.COPPER)
 			.noOcclusion()
+			// Most of these blocks have nothing to bump into. Without this, water and lava would wash them away.
+			// From 26.3 on, the tag "blocks_motion_no_leaves" decides that, and where the rain stops.
+			.forceSolidOn()
 			.pushReaction(VersionDifferences.IMMOVABLE)
 			.isValidSpawn((state, level, pos, entity) -> false)
 			.isSuffocating((state, level, pos) -> false);

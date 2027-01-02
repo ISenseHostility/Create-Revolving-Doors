@@ -2,6 +2,7 @@ package dev.createrevolvingdoors.clienttest;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +19,9 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import dev.createrevolvingdoors.ModContent;
 import dev.createrevolvingdoors.door.RevolvingDoorBlock;
 import dev.createrevolvingdoors.door.RevolvingDoorBlockEntity;
@@ -32,7 +36,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -95,7 +101,9 @@ public final class ClientTest {
 			case "leaving" -> leaving();
 			case "stutter" -> stutter();
 			case "sounds" -> sounds();
+			case "liquids" -> liquids();
 			case "looks" -> looks();
+			case "languages" -> languages();
 			default -> {
 				walks();
 				riding();
@@ -104,7 +112,9 @@ public final class ClientTest {
 				leaving();
 				stutter();
 				sounds();
+				liquids();
 				looks();
+				languages();
 			}
 			}
 		} catch (Throwable e) {
@@ -161,7 +171,7 @@ public final class ClientTest {
 		String what = (speed == 0 ? "pushes through" : "walks through at " + speed + " RPM") + ", moment " + (moment + 1)
 			+ (side > 0 ? ", there" : ", back");
 		// Not exactly in the middle, because nobody ever is.
-		double x = 0.5 + (moment - 1.5) * 0.25;
+		double x = door.getX() + 0.5 + (moment - 1.5) * 0.25;
 		goTo(new Vec3(x, Y, 0.5 - side * 2.3), side > 0 ? 0 : 180, 0);
 		int complaints = complaints();
 		// The panels are at the same angle again after a quarter turn, so spread the start over that.
@@ -653,6 +663,105 @@ public final class ClientTest {
 			.join();
 	}
 
+	// Water, lava and rain
+
+	/** They used to wash doors away. Now a door can stand under water, so people have to get through it there as well. */
+	private static void liquids() throws IOException {
+		command("gamemode creative");
+		BlockPos hot = new BlockPos(700, Y, 20);
+		goTo(new Vec3(712.5, Y, 20.5), 90, 0);
+		buildDoor(hot, "x", 2);
+		command("setblock " + at(hot.offset(2, 0, 0)) + " minecraft:lava");
+		command("setblock " + at(hot.above(2)) + " minecraft:lava");
+		waitFor("the lava", 60, () -> block(hot.offset(2, 0, 2)).is(Blocks.LAVA) && block(hot.offset(1, 2, 0)).is(Blocks.LAVA));
+
+		BlockPos door = new BlockPos(700, Y, 0);
+		goTo(new Vec3(712.5, Y, 0.5), 90, 0);
+		buildDoor(door, "z", 3);
+		// A glass basin, filled up to the top of the door.
+		command("fill 692 " + Y + " -8 708 " + (Y + 2) + " -8 minecraft:glass");
+		command("fill 692 " + Y + " 8 708 " + (Y + 2) + " 8 minecraft:glass");
+		command("fill 692 " + Y + " -7 692 " + (Y + 2) + " 7 minecraft:glass");
+		command("fill 708 " + Y + " -7 708 " + (Y + 2) + " 7 minecraft:glass");
+		command("fill 693 " + Y + " -7 707 " + (Y + 2) + " 7 minecraft:water keep");
+		setMotor(door.below(), "up", 32);
+		pause(60);
+		check("a door stays whole under water", isLayer(door, false, true) && isLayer(door.above(), false, false)
+			&& isLayer(door.above(2), true, false) && speedOf(door) == 32 && block(door.offset(0, 0, 2)).is(Blocks.WATER), block(door).toString());
+		check("a door stays whole in lava", isLayer(hot, false, true) && isLayer(hot.above(), true, false)
+			&& block(hot.offset(1, 0, 0)).is(ModContent.REVOLVING_DOOR_PART.get()), block(hot).toString());
+		command("weather rain");
+		pause(20);
+		// Not only the server has to know this, because each player's game draws the rain itself.
+		check("the roof keeps the rain out", onClient(() -> MC.level.getHeight(Heightmap.Types.MOTION_BLOCKING, door.getX(), door.getZ() + 1)) == Y + 3, "");
+		command("weather clear");
+		view("under-water", 700.5, Y + 0.5, 5.5, 180, 5);
+
+		command("gamemode survival");
+		command("effect give @s minecraft:water_breathing 1000000");
+		for (int speed : new int[] { 32, -64, 256 }) {
+			setMotor(door.below(), "up", speed);
+			waitFor("the door to turn", 20, () -> speedOf(door) == speed);
+			for (int moment = 0; moment < 2; moment++)
+				walk(door, speed, moment, moment == 0 ? 1 : -1);
+		}
+		command("setblock " + at(door.below()) + " minecraft:grass_block");
+		command("setblock " + at(door.above(3)) + " create:shaft[axis=y]");
+		waitFor("the door to stop", 20, () -> speedOf(door) == 0);
+		for (int moment = 0; moment < 2; moment++)
+			walk(door, 0, moment, moment == 0 ? 1 : -1);
+		command("effect clear @s");
+	}
+
+	// Languages
+
+	private static final String[] LANGUAGES = { "de_de", "es_es", "fr_fr", "it_it", "ja_jp", "ko_kr", "nl_nl", "pl_pl", "pt_br", "ru_ru", "zh_cn",
+		"en_us" };
+
+	/** Whether the game can read them and shows all of them. Whether they fit is something to look at in the pictures. */
+	private static void languages() throws Exception {
+		command("gamemode creative");
+		command("clear @s");
+		command("item replace entity @s weapon.mainhand with create_revolving_doors:revolving_door 2");
+		waitFor("the item", 20, () -> held().is(ModContent.REVOLVING_DOOR_ITEM.get()));
+		for (String language : LANGUAGES) {
+			CompletableFuture<?> reload = onClient(() -> {
+				MC.options.languageCode = language;
+				MC.getLanguageManager()
+					.setSelected(language);
+				return MC.reloadResourcePacks();
+			});
+			reload.get(300, TimeUnit.SECONDS);
+			waitFor("the game to load " + language, 120, () -> !Game.isLoading(MC));
+			JsonObject texts = textsIn(language);
+			StringBuilder wrong = new StringBuilder();
+			for (String key : texts.keySet())
+				if (!onClient(() -> Component.translatable(key)
+					.getString()).equals(texts.get(key)
+						.getAsString()))
+					wrong.append(key)
+						.append(' ');
+			check("the game shows the texts in " + language, wrong.length() == 0, wrong.toString());
+			check("no texts are missing in " + language, texts.keySet()
+				.equals(textsIn("en_us").keySet()), "");
+			inventory("-" + language);
+			Screen screen = openPonder();
+			Object scene = ((List<?>) field(screen, "scenes")).get(0);
+			waitFor("the Ponder scene", 120, () -> number(scene, "getCurrentTime") >= 0.33 * number(scene, "getTotalTime"));
+			picture("ponder-" + language);
+			onClient(() -> Game.setScreen(MC, null));
+			command("gamemode creative");
+		}
+	}
+
+	private static JsonObject textsIn(String language) throws IOException {
+		try (InputStreamReader file = new InputStreamReader(ModContent.class.getResourceAsStream("/assets/create_revolving_doors/lang/" + language
+			+ ".json"), StandardCharsets.UTF_8)) {
+			return JsonParser.parseReader(file)
+				.getAsJsonObject();
+		}
+	}
+
 	// Pictures
 
 	private static void looks() throws Exception {
@@ -694,17 +803,17 @@ public final class ClientTest {
 		lookAt(new Vec3(205.75, Y + 0.7, 1.5));
 		pause(30);
 		picture("goggles");
-		inventory();
+		inventory("");
 		ponder();
 	}
 
-	private static void inventory() throws Exception {
+	private static void inventory(String suffix) throws Exception {
 		command("gamemode survival");
 		waitFor("survival", 20, () -> !MC.player.getAbilities().instabuild);
 		onClient(() -> Game.setScreen(MC, new InventoryScreen(MC.player)));
 		waitFor("the inventory", 20, () -> Game.screen(MC) instanceof InventoryScreen);
 		pause(5);
-		picture("inventory");
+		picture("inventory" + suffix);
 		// The middle of the first slot of the hotbar.
 		Runnable point = () -> {
 			Screen screen = Game.screen(MC);
@@ -714,22 +823,26 @@ public final class ClientTest {
 		};
 		onClient(point);
 		pause(10);
-		picture("tooltip");
+		picture("tooltip" + suffix);
 		press("keydown", "shift");
 		onClient(point);
 		pause(10);
-		picture("tooltip-shift");
+		picture("tooltip-shift" + suffix);
 		press("keyup", "shift");
 		onClient(() -> Game.setScreen(MC, null));
 	}
 
-	private static void ponder() throws Exception {
-		Screen screen = onClient(() -> {
+	private static Screen openPonder() {
+		return onClient(() -> {
 			Screen ponder = Game.ponder(new ItemStack(ModContent.REVOLVING_DOOR_ITEM.get()));
 			setMouse(5, 5);
 			Game.setScreen(MC, ponder);
 			return ponder;
 		});
+	}
+
+	private static void ponder() throws Exception {
+		Screen screen = openPonder();
 		List<?> scenes = (List<?>) field(screen, "scenes");
 		check("there are four Ponder scenes", scenes.size() == 4, scenes.size() + " scenes");
 		Method scroll = screen.getClass()

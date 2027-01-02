@@ -50,6 +50,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.pathfinder.Path;
@@ -301,6 +302,54 @@ public class RevolvingDoorTests {
 				assertLayer(helper, 0, false, true);
 				assertLayer(helper, 1, true, false);
 			})
+			.thenSucceed();
+	}
+
+	/** To the game, a block that nobody bumps into is something that a liquid can wash away. */
+	@GameTest
+	public static void waterDoesNotWashTheDoorAway(GameTestHelper helper) {
+		assertSurvives(helper, Blocks.WATER);
+	}
+
+	@GameTest(timeoutTicks = 400)
+	public static void lavaDoesNotBurnTheDoorAway(GameTestHelper helper) {
+		assertSurvives(helper, Blocks.LAVA);
+	}
+
+	/** Pours it in front of both openings and on the roof, and waits until it is all around the door. */
+	private static void assertSurvives(GameTestHelper helper, Block liquid) {
+		buildDoor(helper, Axis.Z);
+		// Keeps it away from the other tests.
+		for (int i = 0; i < 11; i++)
+			for (int y = 2; y < 5; y++)
+				for (BlockPos wall : new BlockPos[] { new BlockPos(i, y, 0), new BlockPos(i, y, 10), new BlockPos(0, y, i), new BlockPos(10, y, i) })
+					helper.setBlock(wall, Blocks.SMOOTH_STONE);
+		helper.startSequence()
+			.thenExecuteAfter(3, () -> {
+				for (BlockPos source : new BlockPos[] { DOOR.offset(0, 0, -2), DOOR.offset(0, 0, 2), DOOR.above(2) })
+					helper.setBlock(source, liquid);
+			})
+			.thenWaitUntil(() -> {
+				for (BlockPos corner : new BlockPos[] { DOOR.offset(-2, 0, -2), DOOR.offset(2, 0, -2), DOOR.offset(-2, 0, 2), DOOR.offset(2, 0, 2),
+					DOOR.offset(1, 2, 0), DOOR.offset(-1, 2, 0) })
+					helper.assertBlockPresent(liquid, corner);
+			})
+			// Long enough to get one block further, for whichever it is.
+			.thenExecuteAfter(40, () -> {
+				assertLayer(helper, 0, false, true);
+				assertLayer(helper, 1, true, false);
+			})
+			.thenSucceed();
+	}
+
+	/** This is how the game decides where rain and snow stop. The test room has a ceiling, so ask about the blocks. */
+	@GameTest
+	public static void theRoofKeepsTheRainOut(GameTestHelper helper) {
+		buildDoor(helper, Axis.X, 3);
+		helper.startSequence()
+			.thenExecuteAfter(3, () -> DoorShape.forEachBlock(DOOR.above(2), 1,
+				pos -> helper.assertTrue(Heightmap.Types.MOTION_BLOCKING.isOpaque()
+					.test(helper.getBlockState(pos)), "It rains through the roof at " + pos)))
 			.thenSucceed();
 	}
 

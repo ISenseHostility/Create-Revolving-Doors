@@ -69,6 +69,8 @@ public class RevolvingDoorBlock extends VersionedKineticBlock
 			.strength(2f)
 			.sound(SoundType.COPPER)
 			.noOcclusion()
+			// Most of these blocks have nothing to bump into. Without this, water and lava would wash them away.
+			.forceSolidOn()
 			.pushReaction(VersionDifferences.IMMOVABLE)
 			.isValidSpawn((state, level, pos, entity) -> false)
 			.isSuffocating((state, level, pos) -> false)

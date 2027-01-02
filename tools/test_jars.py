@@ -347,6 +347,7 @@ CARRYING = [Door(f'carry{rpm}', 72 + 32 * (i % 3), 8 + 32 * (i // 3), motor='bel
 # Sniffers are too wide to turn along with a fast door, but still have to get out of it.
 WIDE = [Door('wide128', 104, 72, height=3, motor='below', rpm=128), Door('wide-256', 136, 72, height=3, motor='above', rpm=-256, axis='x')]
 PULSING = Door('pulsing', 72, 72, motor='below', rpm=16)
+FLOODED = [Door('flooded-water', 104, 136, height=3, motor='below', rpm=32), Door('flooded-lava', 136, 136, height=3, motor='below', rpm=32)]
 COMMUTING = Door('commuting', 72, 136, motor='below', rpm=32)
 
 
@@ -498,6 +499,21 @@ def check_commuting(server, checks):
     server.run('kill @e[tag=commuter]')
 
 
+def check_flooded(server, checks):
+    """Pours water or lava in front of both openings and on the roof. Neither may wash the door away."""
+    for door in FLOODED:
+        liquid = door.name.split('-')[1]
+        door.build(server)
+        checks.check(f'{door.name} is complete', eventually(lambda: door.has_shape(server)))
+        server.run(*[f'setblock {at(pos)} minecraft:{liquid}'
+                     for pos in [door.offset(0, 0, -2), door.offset(0, 0, 2), door.layer(door.height)]])
+        corners = [door.offset(x, 0, z) for x in (-2, 2) for z in (-2, 2)] + [door.offset(1, door.height, 0)]
+        checks.check(f'the {liquid} flows around the door',
+                     eventually(lambda: server.matches([(pos, f'minecraft:{liquid}') for pos in corners])))
+        time.sleep(3)
+        checks.check(f'the {liquid} leaves the door whole', door.has_shape(server) and door.is_turning(server))
+
+
 def test(name, port, previous):
     checks = Checks(name)
     folder = EXTRA.get(name, name)
@@ -556,6 +572,7 @@ def test(name, port, previous):
         check_carrying(server, checks, WIDE, kinds=['sniffer'])
         check_comparator(server, checks)
         check_commuting(server, checks)
+        check_flooded(server, checks)
 
     session(jar_of(previous, folder), with_last_release)
     session(jar_of(ROOT, folder), with_new_jar)
