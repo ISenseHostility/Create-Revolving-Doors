@@ -2,6 +2,12 @@
 
 Each version has a heading with its number. The text below it also ends up on CurseForge when you publish.
 
+## 1.4.0
+
+- Fixed water and lava washing doors away, on Minecraft 1.20.1, 1.21.1, 26.1.2 and 26.2. They now stop at the door, so you can also build one under water.
+- Fixed rain falling through the roof of a door. For doors that are already in your world, place the top layer again.
+- The mod now speaks Brazilian Portuguese, Dutch, French, German, Italian, Japanese, Korean, Polish, Russian, Simplified Chinese and Spanish, next to English. That includes the summary and the Ponder scenes. Did you find a mistake? Tell me on GitHub.
+
 ## 1.3.0
 
 - Villagers now walk into doors by themselves. They plan a route through a door of at least two layers while something turns its shaft, for example to get to work or to bed. Other mobs that can open or break wooden doors do that too. For all others the door stays a wall, and so does a door that is locked or stands still.

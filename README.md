@@ -27,7 +27,7 @@ Push through one to make rotation, or power it and get carried through.
     <td width="50%" valign="top">
       <img src="branding/stack.gif" alt="A revolving door that gets taller, layer by layer" width="100%">
       <h3>Stack it</h3>
-      Every door is one layer of 3x3 blocks. Use another one on it to add a layer, as often as you like. They always turn as one door. Two layers are tall enough for players.
+      Every door is one layer of 3x3 blocks. Use another one on it to add a layer, as often as you like. They always turn as one door. Two layers are tall enough for players. Water and lava stop at the door, so it also works under water.
     </td>
     <td width="50%" valign="top">
       <img src="branding/push.gif" alt="Someone pushes a revolving door around, which powers a millstone" width="100%">
@@ -57,7 +57,7 @@ Push through one to make rotation, or power it and get carried through.
 
 <img src="branding/recipe.gif" alt="Three brass ingots on the top row. Below them a column of two shafts, with two glass panes on either side. This makes two revolving doors." width="384">
 
-One recipe makes two layers, which is exactly one door for players. Hold **Shift** over the item for a summary, or hold **W** to Ponder about it.
+One recipe makes two layers, which is exactly one door for players. Hold **Shift** over the item for a summary, or hold **W** to Ponder about it. The texts are in English, Brazilian Portuguese, Dutch, French, German, Italian, Japanese, Korean, Polish, Russian, Simplified Chinese and Spanish.
 
 ## Versions
 
